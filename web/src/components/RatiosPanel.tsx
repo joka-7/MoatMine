@@ -8,26 +8,32 @@ import { useI18n, type I18n, type MessageKey } from "@/lib/i18n";
 import { useApi } from "@/lib/useApi";
 import { isSampleData } from "@/lib/dataSource";
 
-const GROUPS: { title: MessageKey; keys: [string, MessageKey, "%"?][] }[] = [
-  { title: "stock.ratios.group.valuation", keys: [["pe", "stock.ratio.pe"], ["forward_pe", "stock.ratio.forwardPe"], ["pb", "stock.ratio.pb"], ["ps", "stock.ratio.ps"], ["peg", "stock.ratio.peg"], ["eps", "stock.ratio.eps"]] },
-  { title: "stock.ratios.group.profitability", keys: [["roe", "stock.ratio.roe", "%"], ["roa", "stock.ratio.roa", "%"], ["gross_margin", "stock.ratio.grossMargin", "%"], ["net_margin", "stock.ratio.netMargin", "%"]] },
-  { title: "stock.ratios.group.health", keys: [["debt_to_equity", "stock.ratio.debtToEquity"], ["current_ratio", "stock.ratio.currentRatio"], ["dividend_yield", "stock.ratio.dividendYield", "%"], ["beta", "stock.ratio.beta"]] },
+// key in the API response, label, a plain-language line for readers who don't know the jargon, unit
+type Metric = [key: string, label: MessageKey, hint: MessageKey, unit?: "%"];
+
+const GROUPS: { title: MessageKey; keys: Metric[] }[] = [
+  { title: "stock.ratios.group.valuation", keys: [["pe", "stock.ratio.pe", "stock.explain.pe"], ["forward_pe", "stock.ratio.forwardPe", "stock.explain.forward_pe"], ["pb", "stock.ratio.pb", "stock.explain.pb"], ["ps", "stock.ratio.ps", "stock.explain.ps"], ["peg", "stock.ratio.peg", "stock.explain.peg"], ["eps", "stock.ratio.eps", "stock.explain.eps"]] },
+  { title: "stock.ratios.group.profitability", keys: [["roe", "stock.ratio.roe", "stock.explain.roe", "%"], ["roa", "stock.ratio.roa", "stock.explain.roa", "%"], ["gross_margin", "stock.ratio.grossMargin", "stock.explain.gross_margin", "%"], ["net_margin", "stock.ratio.netMargin", "stock.explain.net_margin", "%"]] },
+  { title: "stock.ratios.group.health", keys: [["debt_to_equity", "stock.ratio.debtToEquity", "stock.explain.debt_to_equity"], ["current_ratio", "stock.ratio.currentRatio", "stock.explain.current_ratio"], ["dividend_yield", "stock.ratio.dividendYield", "stock.explain.dividend_yield", "%"], ["beta", "stock.ratio.beta", "stock.explain.beta"]] },
 ];
 const VALUATION_LABEL: Record<string, MessageKey> = Object.fromEntries(GROUPS[0]?.keys.map(([k, label]) => [k, label]) ?? []);
-const PRICE: [string, MessageKey, "%"?][] = [
-  ["total_return_pct", "stock.ratio.return", "%"], ["volatility_pct", "stock.ratio.volatility", "%"], ["max_drawdown_pct", "stock.ratio.maxDrawdown", "%"],
-  ["sharpe", "stock.ratio.sharpe"], ["sortino", "stock.ratio.sortino"], ["rsi14", "stock.ratio.rsi14"], ["sma50", "stock.ratio.sma50"], ["sma200", "stock.ratio.sma200"],
+const PRICE: Metric[] = [
+  ["total_return_pct", "stock.ratio.return", "stock.explain.total_return_pct", "%"], ["volatility_pct", "stock.ratio.volatility", "stock.explain.volatility_pct", "%"], ["max_drawdown_pct", "stock.ratio.maxDrawdown", "stock.explain.max_drawdown_pct", "%"],
+  ["sharpe", "stock.ratio.sharpe", "stock.explain.sharpe"], ["sortino", "stock.ratio.sortino", "stock.explain.sortino"], ["rsi14", "stock.ratio.rsi14", "stock.explain.rsi14"], ["sma50", "stock.ratio.sma50", "stock.explain.sma50"], ["sma200", "stock.ratio.sma200", "stock.explain.sma200"],
 ];
 const LOOKBACK = [90, 365, 1095, 1825];
 
 const lookbackLabel = (t: I18n["t"], days: number) =>
   days < 365 ? t("stock.range.months", { n: days / 30 }) : t("stock.range.years", { n: days / 365 });
 
-function Cellv({ label, v, unit }: { label: string; v: number | null | undefined; unit?: "%" }) {
+function Cellv({ label, hint, v, unit }: { label: string; hint: string; v: number | null | undefined; unit?: "%" }) {
   return (
-    <div style={{ padding: "8px 0", borderBottom: "1px solid var(--line)", display: "flex", justifyContent: "space-between", gap: 8 }}>
-      <span className="sub">{label}</span>
-      <span className="num">{v == null ? "—" : unit ? share(v) : num(v)}</span>
+    <div style={{ padding: "8px 0", borderBottom: "1px solid var(--line)" }}>
+      <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
+        <span className="sub">{label}</span>
+        <span className="num">{v == null ? "—" : unit ? share(v) : num(v)}</span>
+      </div>
+      <div className="hint">{hint}</div>
     </div>
   );
 }
@@ -59,12 +65,12 @@ export default function RatiosPanel({ symbol }: { symbol: string }) {
         {GROUPS.map((g) => (
           <div key={g.title}>
             <div className="sub" style={{ fontSize: 12, marginTop: 8 }}>{t(g.title)}</div>
-            {g.keys.map(([k, label, unit]) => <Cellv key={k} label={t(label)} v={f[k]} unit={unit} />)}
+            {g.keys.map(([k, label, hint, unit]) => <Cellv key={k} label={t(label)} hint={t(hint)} v={f[k]} unit={unit} />)}
           </div>
         ))}
         <div>
           <div className="sub" style={{ fontSize: 12, marginTop: 8 }}>{t("stock.ratios.priceRisk", { period: lookbackLabel(t, lb) })}</div>
-          {PRICE.map(([k, label, unit]) => <Cellv key={k} label={t(label)} v={data?.price[k]} unit={unit} />)}
+          {PRICE.map(([k, label, hint, unit]) => <Cellv key={k} label={t(label)} hint={t(hint)} v={data?.price[k]} unit={unit} />)}
         </div>
       </div>
       {isSampleData(data?.data_source) && <div className="sub" style={{ fontSize: 11, marginTop: 6 }}>{t("stock.ratios.sample")}</div>}

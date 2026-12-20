@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Analysts, api, Company, Dividends, Earning, NewsItem, NewsSummary } from "@/lib/api";
-import { date, money, num, pct, tone } from "@/lib/format";
+import { compactMoney, date, money, num, pct, tone } from "@/lib/format";
+import { webUrl } from "@/lib/safeUrl";
 import { useI18n, type MessageKey } from "@/lib/i18n";
 import { useApi } from "@/lib/useApi";
 
@@ -19,8 +20,8 @@ export function CompanyCard({ symbol }: { symbol: string }) {
   const facts: [MessageKey, React.ReactNode][] = [
     ["stock.company.sector", c.sector && ts(c.sector)], ["stock.company.industry", c.industry && ts(c.industry)], ["stock.company.exchange", c.exchange], ["stock.company.country", c.country],
     ["stock.company.employees", c.employees ? c.employees.toLocaleString() : null], ["stock.company.ceo", c.ceo], ["stock.company.ipo", c.ipo],
-    ["stock.company.marketCap", c.market_cap ? money(c.market_cap * 1e6, "USD", 0) : null],
-    ["stock.company.website", c.website ? <a href={c.website} target="_blank" rel="noreferrer" style={{ textDecoration: "underline" }}>{c.website.replace(/^https?:\/\//, "")}</a> : null],
+    ["stock.company.marketCap", c.market_cap ? compactMoney(c.market_cap * 1e6) : null],
+    ["stock.company.website", c.website && webUrl(c.website) ? <a href={webUrl(c.website)} target="_blank" rel="noreferrer" style={{ textDecoration: "underline" }}>{c.website.replace(/^https?:\/\//, "")}</a> : null],
   ];
   return (
     <div className="card">
@@ -235,8 +236,8 @@ export function NewsPanel({ symbol }: { symbol: string }) {
             <li key={i} style={{ display: "flex", gap: 12 }}>
               {/* remote news thumbnails: next/image can't optimise them in the static desktop export */}
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              {n.image && <img src={n.image} alt="" style={{ width: 72, height: 48, objectFit: "cover", borderRadius: 6, flex: "none" }} />}
-              <a href={n.url || undefined} target="_blank" rel="noreferrer">
+              {webUrl(n.image) && <img src={webUrl(n.image)} alt="" style={{ width: 72, height: 48, objectFit: "cover", borderRadius: 6, flex: "none" }} />}
+              <a href={webUrl(n.url)} target="_blank" rel="noreferrer">
                 <div className="h">{n.headline}</div>
                 {n.summary && <div className="sub" style={{ fontSize: 13 }}>{n.summary.slice(0, 220)}{n.summary.length > 220 ? "…" : ""}</div>}
                 <div className="sub" style={{ fontSize: 12 }}>{n.source} · {date(n.datetime, lang)}</div>

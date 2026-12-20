@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { date, money, num, pct, share } from "./format";
+import { compactMoney, date, money, num, pct, share } from "./format";
 
 // the invisible left-to-right isolate around every number keeps "-5.00%" intact inside Hebrew text
 const iso = (s: string) => `⁦${s}⁩`;
@@ -13,6 +13,18 @@ describe("money", () => {
     [null, undefined, undefined, "—"],
   ] as const)("%s %s %s → %s", (n, cur, d, expected) => {
     expect(money(n, cur, d)).toBe(expected);
+  });
+});
+
+describe("compactMoney", () => {
+  it.each([
+    [950_000_000_000, iso("$950B")],
+    [2_130_000_000_000, iso("$2.1T")],
+    [350_000_000, iso("$350M")],
+    [-4_500_000_000, iso("-$4.5B")],
+    [null, "—"],
+  ] as const)("%s → %s", (n, expected) => {
+    expect(compactMoney(n)).toBe(expected);
   });
 });
 

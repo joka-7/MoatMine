@@ -13,7 +13,8 @@ import ValuationPanel from "@/components/ValuationPanel";
 import { Note, Quote } from "@/lib/api";
 import { addNote, listNotes, removeNote } from "@/lib/data/notes";
 import { addWatch } from "@/lib/data/watchlist";
-import { money, pct, tone } from "@/lib/format";
+import { compactMoney, money, pct, tone } from "@/lib/format";
+import { webUrl } from "@/lib/safeUrl";
 import { useI18n, type MessageKey } from "@/lib/i18n";
 import { useApi } from "@/lib/useApi";
 import { useLoader } from "@/lib/useLoader";
@@ -69,7 +70,7 @@ function Stock() {
         <div>
           <h1><span className="sym">{symbol}</span> <span className="sub" style={{ fontWeight: 400 }}>{prof?.name}</span></h1>
           <div className="sub" style={{ fontSize: 12 }}>
-            {[prof?.exchange, prof?.industry && ts(prof.industry), prof?.market_cap ? t("stock.mktCap", { cap: money(prof.market_cap * 1e6, "USD", 0) }) : null].filter(Boolean).join(" · ")}
+            {[prof?.exchange, prof?.industry && ts(prof.industry), prof?.market_cap ? t("stock.mktCap", { cap: compactMoney(prof.market_cap * 1e6) }) : null].filter(Boolean).join(" · ")}
           </div>
         </div>
         <div className="row" style={{ flex: "0 1 auto", alignItems: "center" }}>
@@ -144,7 +145,7 @@ function Notes({ symbol }: { symbol: string }) {
         {data?.map((n) => (
           <div key={n.id} style={{ padding: "8px 0", borderBottom: "1px solid var(--line)" }}>
             <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
-              <span><span className="chip">{kindLabel(n.kind)}</span> {n.url ? <a href={n.url} target="_blank" rel="noreferrer" style={{ textDecoration: "underline" }}>{ts(n.title)}</a> : ts(n.title)}</span>
+              <span><span className="chip">{kindLabel(n.kind)}</span> {webUrl(n.url) ? <a href={webUrl(n.url)} target="_blank" rel="noreferrer" style={{ textDecoration: "underline" }}>{ts(n.title)}</a> : ts(n.title)}</span>
               <button className="btn sm ghost" onClick={async () => { await removeNote(symbol, n.id); reload(); }}>×</button>
             </div>
             {n.body && <div className="sub" style={{ whiteSpace: "pre-wrap", marginTop: 4 }}>{n.body}</div>}

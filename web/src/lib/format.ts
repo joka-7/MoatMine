@@ -6,6 +6,10 @@ export const ltr = (s: string) => `⁦${s}⁩`;
 export const money = (n: number | null | undefined, cur = "USD", d = 2) =>
   n == null ? "—" : ltr(new Intl.NumberFormat("en-US", { style: "currency", currency: cur, maximumFractionDigits: d, ...(d < 2 ? { minimumFractionDigits: d } : {}) }).format(n));
 
+/** Large amounts in short form, for reading at a glance: "$950B", "$2.1T", "$350M". */
+export const compactMoney = (n: number | null | undefined, cur = "USD") =>
+  n == null ? "—" : ltr(new Intl.NumberFormat("en-US", { style: "currency", currency: cur, notation: "compact", minimumFractionDigits: 0, maximumFractionDigits: 1 }).format(n));
+
 export const num = (n: number | null | undefined, d = 2) => (n == null ? "—" : ltr(n.toLocaleString("en-US", { maximumFractionDigits: d })));
 
 export const pct = (n: number | null | undefined, signed = true) =>

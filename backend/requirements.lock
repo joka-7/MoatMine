@@ -108,7 +108,7 @@ numpy==2.5.5
     #   yfinance
 openai==3.26.1
     # via model-dispatcher
-opentelemetry-api==1.45.1
+opentelemetry-api==1.46.2
     # via
     #   fastapi
     #   mcp
@@ -124,7 +124,7 @@ psycopg==3.3.6
     # via -r requirements.txt
 psycopg-binary==3.3.6
     # via psycopg
-pyasn1==0.6.4
+pyasn1==0.6.5
     # via pyasn1-modules
 pyasn1-modules==0.4.2
     # via google-auth

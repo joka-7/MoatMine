@@ -1,0 +1,49 @@
+# Weekly update PRs for each part of the app, grouped so a week brings one PR per part, not dozens.
+# Security fixes come as their own PRs as soon as an advisory is published (needs Dependabot alerts
+# turned on in Settings → Code security).
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /web
+    schedule:
+      interval: weekly
+    groups:
+      web:
+        patterns: ["*"]
+        update-types: [minor, patch]
+
+  - package-ecosystem: npm
+    directory: /desktop
+    schedule:
+      interval: weekly
+    groups:
+      desktop:
+        patterns: ["*"]
+        update-types: [minor, patch]
+
+  - package-ecosystem: cargo
+    directory: /desktop/src-tauri
+    schedule:
+      interval: weekly
+    groups:
+      tauri:
+        patterns: ["*"]
+        update-types: [minor, patch]
+
+  # Reads requirements.txt; requirements.lock is regenerated from it (see the lock's header).
+  - package-ecosystem: pip
+    directory: /backend
+    schedule:
+      interval: weekly
+    groups:
+      backend:
+        patterns: ["*"]
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
