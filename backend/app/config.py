@@ -34,8 +34,12 @@ class Settings(BaseSettings):
     # market data: "mock" (no key needed) or "finnhub"
     market_provider: str = "mock"
     finnhub_api_key: str = ""
-    # optional: company descriptions, financial statements, price targets, dividends
-    fmp_api_key: str = ""
+    # optional, free, no key: daily price history, company descriptions, dividends, splits, price
+    # targets and Tel Aviv (.TA) symbols from Yahoo Finance via yfinance (personal use only)
+    yahoo_enabled: bool = False
+    # optional, free: annual financial statements from SEC EDGAR. The SEC requires a User-Agent with
+    # the app's name and a contact email, e.g. "MoatMine you@example.com"; empty = EDGAR is off
+    sec_user_agent: str = ""
 
     # encrypts user-supplied AI keys at rest (Fernet key; generate with app.crypto.new_key()).
     # Comma-separated during a rotation: the first key encrypts, every key decrypts (docs/RUNBOOK.md).

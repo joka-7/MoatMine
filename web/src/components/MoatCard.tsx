@@ -24,7 +24,7 @@ export default function MoatCard({ moat, area }: { moat: MoatMetrics | null; are
       </div>
       {!moat ? (
         <div className="empty">
-          {emptyBefore}<code>FMP_API_KEY</code>{emptyAfter}
+          {emptyBefore}<code>SEC_USER_AGENT</code>{emptyAfter}
         </div>
       ) : (
         <>

@@ -7,7 +7,7 @@ Contracts and the logic that isn't obvious, as built. Each section names the
 
 | Contract | Kind | Implementations / users | Implements (HLD) |
 |---|---|---|---|
-| `MarketProvider` (`app/market/base.py`) | `Protocol`: `quote`, `candles`, `metrics`, `news`, `profile`, `search`, `company`, `earnings`, `recommendations`, `price_target`, `dividends`, `splits`, `fundamentals`, `history` | `MockProvider`, `FinnhubProvider` (also `live_candles` → bars, `[]` or None when its plan refuses, and `sample_candles`), `RoutedProvider` (primary + optional `FMPProvider`; `candles` goes primary → FMP end-of-day (`eod_candles`, daily/weekly/monthly, cached 6 h per symbol and year) → sample bars) | Static view: market data; NFR: runs without keys |
+| `MarketProvider` (`app/market/base.py`) | `Protocol`: `quote`, `candles`, `metrics`, `news`, `profile`, `search`, `company`, `earnings`, `recommendations`, `price_target`, `dividends`, `splits`, `fundamentals`, `history` | `MockProvider`, `FinnhubProvider` (also `live_candles` → bars, `[]` or None when its plan refuses, and `sample_candles`), `RoutedProvider` (primary + optional `YahooProvider` and `EdgarProvider`; `candles` goes primary → Yahoo end-of-day (`daily_candles`, rolled up by `app/market/bars.py` `regroup`, daily/weekly/monthly, cached 6 h per symbol and year) → sample bars; Tel Aviv `.TA` symbols skip the primary for quote, profile, metrics, candles and fundamentals; `history` and `fundamentals` take EDGAR first). `YahooProvider` reads yfinance through the `YahooClient` protocol (`YFinanceClient`, blocking, run in a thread) and converts agorot to shekels; `EdgarProvider` caches the SEC ticker table 24 h and each company's annual facts 12 h | Static view: market data; NFR: runs without keys |
 | `Quote`, `Candle`, `NewsItem` | `TypedDict` | Returned by every provider | Data validation / I/O |
 | `Rules`, `Candidate`, `Book` (`app/safety/check.py`) | frozen dataclasses | Input to the pure `check_buy` | Functional: buy check |
 | `StockFacts` (`app/safety/score.py`) | frozen dataclass | Input to the pure `safety_score` | Functional: safety score |
@@ -150,7 +150,9 @@ Read in `app/config.py` `Settings`, through `get_settings()` (cached once per pr
 | `ALLOWED_EMAILS`, `ALLOW_ANY_USER` | `""`, `false` (one is required in firebase mode) | `app/auth.py` `email_allowed`, `current_identity`; `app/mcp_server.py` `_user_for_token`. Comma-separated, case-insensitive; the token's email must be verified |
 | `CORS_ORIGINS`, `CORS_ORIGIN_REGEX` | localhost:3000 + Tauri origins | `app/main.py` |
 | `MARKET_PROVIDER` | `mock` | `app/market/__init__.py` `get_provider` (finnhub only when `FINNHUB_API_KEY` is set) |
-| `FINNHUB_API_KEY`, `FMP_API_KEY` | `""` | `get_provider` |
+| `FINNHUB_API_KEY` | `""` | `get_provider` |
+| `YAHOO_ENABLED` | `false` | `get_provider` (adds `YahooProvider`) |
+| `SEC_USER_AGENT` | `""` | `get_provider` (adds `EdgarProvider`; sent as the User-Agent the SEC requires) |
 | `FERNET_KEY` | `""` (required to save AI keys; comma-separated during a rotation, newest first) | `app/crypto.py` (`MultiFernet`), `app/rotate_keys.py` |
 | `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`, `GROQ_API_KEY` | `""` | `app/ai/dispatcher.py` (server keys) |
 | `AI_REQUESTS_PER_MIN`, `AI_TOKENS_PER_MIN`, `AI_TOKENS_PER_DAY` | 20 / 60 000 / 1 000 000 | `dispatcher._tenant` |
@@ -213,7 +215,9 @@ Other errors:
 - **Provider errors** propagate as `httpx` errors. Where a fallback is deliberate, it is caught
   narrowly and logged with `describe_error` (type and status, never the message, because the
   message contains the URL):
-  - FMP falls back to the primary provider.
+  - A failed Yahoo or EDGAR call falls back to the primary provider. yfinance raises many unrelated
+    types, so `YahooProvider` wraps every failure in `YahooError` (a `MarketDataError`) with the
+    original as its cause, which `describe_error` logs as `cause`.
   - A failed or empty quote marks the holding `stale`. Totals list it under `unpriced`, the buy
     check warns, and PAPI targets report `no_data` instead of 0% P/L.
   - A failed sector lookup counts as `Unknown`.
@@ -230,7 +234,7 @@ Other errors:
   - The `httpx`, `httpcore` and `alembic` loggers run at WARNING.
   - Every formatted line passes through `redact` (`token=`, `apikey=`, `api_key=`).
 - **WARNING** for every degraded path, with `symbol` and `status_code`/`error` in `extra`:
-  - FMP fallback;
+  - Yahoo or EDGAR fallback;
   - failed quote or news call;
   - failed sector lookup;
   - candles falling back to sample data;
@@ -257,7 +261,9 @@ I/O boundaries (HTTP transport, LLM vendor, JWKS).
 | `crisis_stats`, `worst_drawdowns` | `test_crises.py` | none (pure) |
 | Real/paper books across snapshot, risk, stress, history, check, worker, agent tools; paper cash | `test_portfolio.py` | none (SQLite + mock provider) |
 | Data-source labelling (nested, concurrent) | `test_sources.py`, `test_finnhub.py` | `httpx.MockTransport` |
-| Finnhub/FMP mapping and errors; FMP fallback logging | `test_finnhub.py`, `test_fmp.py` | `httpx.MockTransport` |
+| Finnhub and EDGAR mapping and errors (EDGAR with hand-checkable numbers) | `test_finnhub.py`, `test_edgar.py` | `httpx.MockTransport` |
+| Yahoo mapping, units and agorot → shekels | `test_yahoo.py` | a fake `YahooClient` |
+| Routing and fallback logging; daily bars rolled up | `test_market_routing.py`, `test_bars.py` | `httpx.MockTransport`, fake `YahooClient` |
 | `current_user` (Firebase ID token: valid, expired, wrong issuer, key or project, missing claims, HS256) | `test_auth.py` | JWKS client → local RSA key |
 | `Settings` safety guard, `ConfigError` without values | `test_config.py` | none |
 | Encryption, masking, token hashing, key rotation | `test_crypto.py`, `test_rotate_keys.py` | none |

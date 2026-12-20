@@ -135,7 +135,7 @@ class MockProvider:
         name, industry, _ = _KNOWN.get(symbol, (f"{symbol} Corp.", "Unknown", 0))
         r = random.Random(_seed(symbol, "company"))
         return {
-            "description": f"{name} is a sample company served by the mock provider. Configure FMP_API_KEY "
+            "description": f"{name} is a sample company served by the mock provider. Set YAHOO_ENABLED "
             "for real company descriptions.",
             "website": "",
             "employees": r.randint(2_000, 200_000),

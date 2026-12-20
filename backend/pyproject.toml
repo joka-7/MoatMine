@@ -33,6 +33,11 @@ files = ["app", "migrations", "tests"]
 explicit_package_bases = true
 
 [[tool.mypy.overrides]]
+# neither ships type information; app/market/yahoo.py converts their values to typed ones at the edge
+module = ["yfinance", "yfinance.*", "pandas", "pandas.*"]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
 # tests exercise behaviour; full annotations there add noise without catching bugs
 module = "tests.*"
 disallow_untyped_defs = false

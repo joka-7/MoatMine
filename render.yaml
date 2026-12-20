@@ -13,8 +13,10 @@ envVarGroups:
         value: finnhub
       - key: FINNHUB_API_KEY
         sync: false
-      - key: FMP_API_KEY
-        sync: false
+      - key: YAHOO_ENABLED
+        value: "true" # free prices, dividends and Tel Aviv listings via yfinance; personal use only
+      - key: SEC_USER_AGENT
+        sync: false # "MoatMine <your email>": the SEC requires a contact; empty turns EDGAR statements off
       - key: FERNET_KEY
         sync: false
       - key: AUTH_MODE
