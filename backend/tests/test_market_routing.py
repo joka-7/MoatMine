@@ -161,7 +161,7 @@ def test_company_prefers_yahoo_and_logs_the_fallback_when_it_fails(caplog):
     assert asyncio.run(good.company("AAPL"))["description"] == "Real text."
     broken = RoutedProvider(MockProvider(), YahooProvider(FakeYahoo(fail=True)))
     with caplog.at_level("WARNING", logger="app.market"):
-        company = asyncio.run(broken.company("AAPL"))
+        company = asyncio.run(broken.company("MSFT"))  # not AAPL, whose summary the first call cached
     assert company["sector"]  # served by the primary provider
     rec = next(r for r in caplog.records if r.name == "app.market")
     assert rec.method == "company" and rec.error == "YahooError" and rec.cause == "ConnectionError"
