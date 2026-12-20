@@ -19,7 +19,7 @@
     "lightweight-charts": "^5.2.1",
     "modeldispatcher-browser-agent": "^0.7.0",
     "modeldispatcher-react-ui": "^0.7.0",
-    "next": "^16.3.8",
+    "next": "^16.5.3",
     "react": "19.1.9",
     "react-dom": "19.1.9",
     "recharts": "^2.15.4"
@@ -34,7 +34,7 @@
     "@vitejs/plugin-react": "^6.1.1",
     "cross-env": "^10.1.0",
     "eslint": "^9.39.5",
-    "eslint-config-next": "^16.3.8",
+    "eslint-config-next": "^16.5.3",
     "fake-indexeddb": "^6.2.6",
     "jsdom": "^26.1.0",
     "openapi-typescript": "^7.13.0",
