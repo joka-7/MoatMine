@@ -141,8 +141,8 @@ class FinnhubProvider:
     # --- company & research data ---
     # Free Finnhub covers profile2, earnings, recommendation trends and splits.
     # Price targets and dividend history are paid on most plans: those return None / [].
-    # Company descriptions and financial statements aren't in Finnhub's free data; set
-    # FMP_API_KEY and the router sends those calls to FMP instead.
+    # Company descriptions and financial statements aren't in Finnhub's free data; with
+    # YAHOO_ENABLED set, the router gets them from Yahoo instead.
 
     async def _safe(self, path: str, default: object, **params: str | int) -> Any:  # raw JSON, or default
         try:
@@ -244,6 +244,6 @@ class FinnhubProvider:
         }
 
     async def history(self, symbol: str) -> list[JSONDict]:
-        # Annual statements need FMP (or a paid Finnhub plan); the Moat grade then falls back
+        # Annual statements come from Yahoo (or a paid Finnhub plan); without them the Moat grade falls back
         # to the 5-year return-on-investment average in fundamentals()["roic_5y"].
         return []
