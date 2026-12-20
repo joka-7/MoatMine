@@ -14,7 +14,7 @@ from typing import Literal
 # set per HTTP request by the API's middleware; "-" outside a request (worker, startup)
 request_id: ContextVar[str] = ContextVar("request_id", default="-")
 
-# provider keys travel as query parameters (FMP's apikey=…) and appear in URLs inside httpx errors
+# provider keys can travel as query parameters (apikey=…) and appear in URLs inside httpx errors
 _SECRET_PARAM = re.compile(r"(?i)\b(token|apikey|api_key)=([^&\s\"'\\]+)")
 _RECORD_ATTRS = set(vars(logging.LogRecord("", 0, "", 0, "", None, None))) | {"message", "asctime"}
 

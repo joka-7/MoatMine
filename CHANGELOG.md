@@ -11,8 +11,14 @@ API share one version.
 - Updated Next.js to 16.5.3 (fixes the advisories reported for 16.3.8; the static export doesn't run the affected server features, but the server build does), and on the API certifi, pyasn1 and opentelemetry-api, which had published advisories. Dependabot now opens weekly grouped update PRs for the web app, desktop app, Tauri, API and GitHub Actions.
 
 ### Changed
+- Market data beyond Finnhub's free plan now comes from Yahoo Finance (`yfinance`, free, no key, personal use only) instead of FMP, and `FMP_API_KEY` is no longer read. The blueprint sets `YAHOO_ENABLED=true`. Yahoo gives daily, weekly and monthly chart prices back to the 1990s when Finnhub's plan has no candles, about four years of annual statements, so the Moat grade, Piotroski, Altman and valuation work beyond the few sample companies FMP's free plan allowed, and company descriptions, dividends, splits and analyst price targets.
 - On phones, a bar at the bottom of the screen with Dashboard, Portfolio, Watchlist, Risk and **More** replaces the menu that used to wrap into three rows above the page. More opens the other pages, the risk profile, Settings and sign-out.
 - Each ratio on a stock's Ratios panel and each line of "How the score is built" has a one-line explanation in plain words (for example what Altman Z, Piotroski or Sortino measure). Market caps read as `$950B` instead of `$950,000,000,000`, and the score table shows the company size, shares and multiples in the same readable form.
+
+### Added
+- Tel Aviv listings (for example `TEVA.TA`) in search, quotes, charts, the company page and the portfolio, through Yahoo, with prices converted from agorot to shekels, and their annual statements.
+
+### Changed
 - The watchlist screener has a new layout. It is three numbered steps (where to look, what to look for, load and compare); the sector, industry and country boxes and the filters line up in even columns grouped as value and risk, performance, and place in the yearly range; and results are cards with the company name, price and key numbers instead of a 13-column table, with a sort menu and direction button. It reads on a phone too.
 
 ### Fixed

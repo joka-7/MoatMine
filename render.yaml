@@ -13,8 +13,8 @@ envVarGroups:
         value: finnhub
       - key: FINNHUB_API_KEY
         sync: false
-      - key: FMP_API_KEY
-        sync: false
+      - key: YAHOO_ENABLED
+        value: "true" # free prices, statements, dividends and Tel Aviv listings via yfinance; personal use only
       - key: FERNET_KEY
         sync: false
       - key: AUTH_MODE
