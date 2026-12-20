@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { FeedItem } from "@/lib/api";
 import { date } from "@/lib/format";
+import { webUrl } from "@/lib/safeUrl";
 import { useI18n, type MessageKey } from "@/lib/i18n";
 import { useApi } from "@/lib/useApi";
 
@@ -39,7 +40,7 @@ export default function NewsFeed() {
         {items.map((n, i) => (
           <li key={i} style={{ display: "flex", gap: 10, alignItems: "baseline" }}>
             <Link href={`/stock?s=${n.symbol}&tab=news`} className="sym" style={{ minWidth: 56, color: n.held ? "var(--accent)" : "var(--muted)" }}>{n.symbol}</Link>
-            <a href={n.url || undefined} target="_blank" rel="noreferrer" style={{ flex: 1 }}>
+            <a href={webUrl(n.url)} target="_blank" rel="noreferrer" style={{ flex: 1 }}>
               <div className="h">{n.headline}</div>
               <div className="sub" style={{ fontSize: 12 }}>{n.source} · {date(n.datetime, lang)}</div>
             </a>

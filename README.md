@@ -192,6 +192,8 @@ The desktop CSP in `desktop/src-tauri/tauri.conf.json` allows the API on `*.onre
 
 The production `csp` has no `'unsafe-inline'` for scripts: Tauri hashes each inline script of the static export into the policy at build time. `devCsp` (used by `npm run dev`) keeps `'unsafe-inline'` and `http://localhost:8000` for the Next dev server and a local API.
 
+The GitHub Pages site gets its policy as a `<meta>` tag in each page, because Pages can't send headers: `web/scripts/add-csp.mts` runs after the export in `pages.yml` and lists the SHA-256 of each page's inline scripts, so no other inline script runs. `connect-src` allows any HTTPS host (plus `localhost` for a local API or Ollama) because the API address and the AI providers are chosen in Settings; `frame-src` allows the `FIREBASE_AUTH_DOMAIN` sign-in frame. Change the policy in `policy()` there.
+
 **Releases (desktop and Android).** `.github/workflows/release.yml` publishes release `v<version>`, creating the tag, with the desktop installers and the Android APK (`.github/workflows/android.yml`). The version comes from `desktop/src-tauri/tauri.conf.json`. A push to `main` releases automatically when that version has no tag yet, so a release is: bump the version, add a `CHANGELOG.md` entry, merge. It needs the same `API_URL` and `FIREBASE_*` repository variables as the Pages build, so the apps point at your API. Android only installs signed APKs and only accepts updates signed with the same key, so create one keystore once and store it as secrets:
 ```bash
 keytool -genkeypair -keystore moatmine.jks -alias moatmine -keyalg RSA -keysize 2048 -validity 10000
