@@ -72,12 +72,16 @@ MoatMine/
 │       │   └── SKILL.md                          # Produce an HLD/LLD design document — either documenting an existing repo's…
 │       └── .ai-managed                           # Marker: directory is written by ai-sync
 ├── .github/                                      # CI, Pages deploy and release workflows, and the pull request template
+│   ├── ISSUE_TEMPLATE/                           # Bug and feature issue forms
+│   │   ├── bug.yml
+│   │   └── feature.yml
 │   ├── workflows/
 │   │   ├── alerts.yml                            # Each trading day after the US open: calls POST /internal/alerts/run,…
 │   │   ├── android.yml                           # Builds and signs the Android APK with Tauri; attaches it to the release
 │   │   ├── ci.yml                                # CI: backend ruff/mypy/pytest + OpenAPI drift, web tsc/lint/vitest/type drift…
 │   │   ├── pages.yml                             # Publishes the static web export to GitHub Pages on pushes to main that touch…
 │   │   └── release.yml                           # Tags and publishes v<version> with desktop installers on main when the…
+│   ├── dependabot.yml                            # Weekly grouped dependency-update PRs for web, desktop, Tauri, backend and…
 │   └── pull_request_template.md                  # Why / what / how verified, plus the regenerate-and-document checklist
 ├── backend/                                      # FastAPI API, background worker, MCP server, safety/valuation maths, Alembic…
 │   ├── app/                                      # The FastAPI application package
@@ -272,6 +276,9 @@ MoatMine/
 │   │   └── icons/                                # App icons for the install manifest (192 and 512 px, from desktop/app-icon.png)
 │   │       ├── icon-192.png
 │   │       └── icon-512.png
+│   ├── scripts/
+│   │   ├── add-csp.mts                           # Adds a hash-based Content-Security-Policy <meta> to every exported page…
+│   │   └── add-csp.test.ts
 │   ├── src/                                      # App source
 │   │   ├── app/                                  # Routes (App Router): one folder per page
 │   │   │   ├── agent/                            # AI agent page (ChatPanel)
@@ -320,7 +327,8 @@ MoatMine/
 │   │   │   ├── LocalAlertsRunner.tsx
 │   │   │   ├── MoatCard.tsx                      # Moat grade: return on capital, margin stability, growth over the years
 │   │   │   ├── MoveDataCard.tsx
-│   │   │   ├── Nav.tsx                           # Side navigation
+│   │   │   ├── Nav.test.tsx
+│   │   │   ├── Nav.tsx                           # Side navigation, and the bottom bar with More that replaces it on phones
 │   │   │   ├── NewsFeed.tsx                      # News across holdings and watchlist, filterable
 │   │   │   ├── PriceChart.tsx                    # Candles/line chart with ranges, SMAs and volume; labels sample data
 │   │   │   ├── RatiosPanel.test.tsx
@@ -448,10 +456,14 @@ MoatMine/
 │   │   │   ├── dataSource.ts                     # IsSampleData: whether a result's data source is the mock provider or its…
 │   │   │   ├── firebase.ts                       # Firebase app and Auth from the NEXT_PUBLIC_FIREBASE_* settings; detects the…
 │   │   │   ├── format.test.ts
-│   │   │   ├── format.ts                         # Money, number, percent, date and tone formatters (en-US)
+│   │   │   ├── format.ts                         # Money (full and short, $950B), number, percent, date and tone formatters…
 │   │   │   ├── googleApp.test.ts
 │   │   │   ├── googleApp.ts
 │   │   │   ├── localMode.ts
+│   │   │   ├── safeUrl.test.ts
+│   │   │   ├── safeUrl.ts                        # WebUrl: keeps a provider's link only if it is http(s), so javascript: links…
+│   │   │   ├── safetyComponents.test.ts
+│   │   │   ├── safetyComponents.ts               # Plain-language line and readable value for each part of the safety score
 │   │   │   ├── theme.test.tsx
 │   │   │   ├── theme.tsx
 │   │   │   ├── useApi.test.ts
@@ -473,7 +485,7 @@ MoatMine/
 │   ├── package.json                              # Next.js 16 / React 19 app; scripts for dev, build and build:desktop
 │   ├── playwright.config.ts
 │   ├── tsconfig.json                             # TypeScript config (strict)
-│   └── vitest.config.mts                         # Vitest: jsdom, React plugin, the @/ alias; tests are src/**/*.test.ts[x]
+│   └── vitest.config.mts                         # Vitest: jsdom, React plugin, the @/ alias; tests are src/**/*.test.ts[x] and…
 ├── .ai                                           # The ogen-ai submodule: shared AI-assistant rules, agents and skills (don't…
 ├── .gitignore                                    # Virtualenvs, build output, local databases and env files
 ├── .gitmodules                                   # Points .ai at github.com/joka-7/ogen-ai

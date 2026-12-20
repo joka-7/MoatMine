@@ -10,6 +10,7 @@ import { useI18n, type MessageKey } from "@/lib/i18n";
 import { useLocalMode } from "@/lib/localMode";
 import { useApi } from "@/lib/useApi";
 import { useLoader } from "@/lib/useLoader";
+import { componentHint, componentValue } from "@/lib/safetyComponents";
 import MoatCard from "./MoatCard";
 import { CheckView, GradeBadge, ScoreRing } from "./SafetyBits";
 import { isSampleData } from "@/lib/dataSource";
@@ -18,12 +19,6 @@ const PLAN_STATUS: Readonly<Record<string, MessageKey>> = {
   blocked: "risk.planStatus.blocked", cooling_off: "risk.planStatus.cooling_off", ready: "risk.planStatus.ready",
   executed: "risk.planStatus.executed", cancelled: "risk.planStatus.cancelled",
 };
-
-function fmtFact(v: unknown, ts: (text: string) => string) {
-  if (v == null) return "—";
-  if (typeof v === "number") return Number.isInteger(v) ? v.toLocaleString() : v.toFixed(2);
-  return ts(String(v));
-}
 
 export default function SafetyPanel({ symbol }: { symbol: string }) {
   const { data: r, error } = useApi<SafetyReport>(`/stocks/${symbol}/safety`);
@@ -116,8 +111,11 @@ export default function SafetyPanel({ symbol }: { symbol: string }) {
             <tbody>
               {r?.components.map((c) => (
                 <tr key={c.name} style={{ opacity: c.points == null ? 0.5 : 1 }}>
-                  <td>{ts(c.name)}</td>
-                  <td className="n"><bdi>{fmtFact(c.value, ts)}</bdi></td>
+                  <td>
+                    {ts(c.name)}
+                    <ComponentHint name={c.name} />
+                  </td>
+                  <td className="n"><bdi>{componentValue(c.name, c.value, ts)}</bdi></td>
                   <td className="n">{c.points == null ? t("risk.noData") : `${c.points}/${c.max}`}</td>
                   <td className="sub" style={{ fontSize: 12 }}>{ts(c.note)}</td>
                 </tr>
@@ -128,6 +126,12 @@ export default function SafetyPanel({ symbol }: { symbol: string }) {
       </div>
     </div>
   );
+}
+
+function ComponentHint({ name }: { name: string }) {
+  const { t } = useI18n();
+  const hint = componentHint(name);
+  return hint ? <div className="hint">{t(hint)}</div> : null;
 }
 
 export function BuyCheck({ symbol }: { symbol: string }) {
