@@ -11,7 +11,19 @@ from app import cache
 from app.errors import MarketDataError
 from app.jsontypes import JSONDict
 from app.market.base import Candle
-from app.market.yahoo import PriceHistory, YahooError, YahooProvider, bars_from_frame, events_from_series, is_tase
+from app.market.statements import Annual
+from app.market.yahoo import (
+    BALANCE_ROWS,
+    CASHFLOW_ROWS,
+    INCOME_ROWS,
+    PriceHistory,
+    YahooError,
+    YahooProvider,
+    annual_from_frames,
+    bars_from_frame,
+    events_from_series,
+    is_tase,
+)
 
 
 @pytest.fixture(autouse=True)
@@ -28,9 +40,11 @@ class FakeClient:
 
     def __init__(self, info: JSONDict | None = None, history: PriceHistory | None = None,
                  dividends: list[tuple[date, float]] | None = None, splits: list[tuple[date, float]] | None = None,
-                 targets: JSONDict | None = None, quotes: list[JSONDict] | None = None, fail: Exception | None = None):
+                 targets: JSONDict | None = None, quotes: list[JSONDict] | None = None, annual: Annual | None = None,
+                 fail: Exception | None = None):
         self._info, self._history, self._targets = info or {}, history or PriceHistory("USD", []), targets or {}
         self._dividends, self._splits, self._quotes, self._fail = dividends or [], splits or [], quotes or [], fail
+        self._annual = annual or {}
 
     def _check(self) -> None:
         if self._fail:
@@ -59,6 +73,10 @@ class FakeClient:
     def search(self, query: str) -> list[JSONDict]:
         self._check()
         return self._quotes
+
+    def annual(self, symbol: str) -> Annual:
+        self._check()
+        return self._annual
 
 
 TASE_INFO: JSONDict = {  # Tel Aviv: prices in agorot, statements in shekels
@@ -114,11 +132,47 @@ def test_per_share_figures_are_dropped_when_statements_use_another_currency():
     assert f["eps"] is None and f["bvps"] is None and f["ebitda"] is None
 
 
-def test_fundamentals_for_a_tel_aviv_listing():
+def test_fundamentals_from_the_summary_when_there_are_no_statements():
     f = run(FakeClient(TASE_INFO), "fundamentals", "LUMI.TA")
     assert f["eps"] == 4.5 and f["bvps"] == 30.0 and f["dividend_per_share"] == 2.0
     assert f["shares_outstanding"] == 1_000.0 and f["ebitda"] == 2_000.0 and f["net_debt"] == 500.0
     assert f["statements"] is None
+
+
+B = 1_000_000_000
+ANNUAL: Annual = {
+    2024: {"revenue": 40 * B, "gross_profit": 18 * B, "operating_income": 12 * B, "net_income": 10 * B, "eps": 10.0,
+           "shares": B, "equity": 50 * B, "operating_cash_flow": 11 * B, "capex": 1 * B, "debt": 9 * B, "cash": 4 * B},
+    2023: {"revenue": 36 * B, "net_income": 9 * B},
+}
+
+
+def test_fundamentals_prefer_the_statements_and_keep_them():
+    f = run(FakeClient(TASE_INFO, annual=ANNUAL), "fundamentals", "LUMI.TA")
+    assert f["eps"] == 10.0 and f["bvps"] == 50.0 and f["fcf_per_share"] == 10.0 and f["net_debt"] == 5_000.0
+    assert f["ebitda"] == 2_000.0  # no depreciation in the statements: the summary's figure
+    assert f["statements"]["current"]["revenue"] == 40_000.0 and f["statements"]["prior"]["revenue"] == 36_000.0
+
+
+def test_history_comes_from_the_statements():
+    rows = run(FakeClient(annual=ANNUAL), "history", "AAPL")
+    assert [r["year"] for r in rows] == [2024, 2023] and rows[0]["operating_income"] == 12_000.0
+
+
+def test_annual_from_frames_reads_yfinance_rows_and_keeps_outflows_positive():
+    years = pd.to_datetime(["2024-12-31", "2023-12-31"])
+    income = pd.DataFrame({years[0]: [400.0, 6.5, None], years[1]: [380.0, 6.0, 5.0]}, index=["TotalRevenue", "DilutedEPS", "BasicEPS"])
+    balance = pd.DataFrame({years[0]: [60.0]}, index=["StockholdersEquity"])
+    cash = pd.DataFrame({years[0]: [-10.0, -15.0]}, index=["CapitalExpenditure", "CashDividendsPaid"])
+    a = annual_from_frames((income, INCOME_ROWS), (balance, BALANCE_ROWS), (cash, CASHFLOW_ROWS))
+    assert a == {
+        2024: {"revenue": 400.0, "eps": 6.5, "equity": 60.0, "capex": 10.0, "dividends_paid": 15.0},
+        2023: {"revenue": 380.0, "eps": 6.0},  # the preferred row (diluted) wins where it has a value
+    }
+
+
+def test_annual_from_frames_of_empty_statements_is_empty():
+    assert annual_from_frames((pd.DataFrame(), INCOME_ROWS)) == {}
 
 
 def test_company_maps_description_ceo_and_listing_date():

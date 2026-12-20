@@ -89,7 +89,7 @@ flowchart LR
   end
   PG[(Postgres on Neon)]
   CL[Firebase Authentication<br/>sign-in only]
-  MD[Market data<br/>Finnhub · Yahoo · SEC EDGAR · mock]
+  MD[Market data<br/>Finnhub · Yahoo · mock]
   AI[LLM vendors via<br/>ModelDispatcher]
 
   W -->|Bearer: Firebase ID token| API
@@ -111,7 +111,7 @@ flowchart LR
 | API: routers | HTTP surface, auth dependency, request validation | `app/routers/*.py`, `app/auth.py`, `app/schemas.py` |
 | API: domain services | Gathering data for the maths; applying the user's rules | `app/safety/service.py`, `app/portfolio.py`, `app/research.py`, `app/targets.py` |
 | Pure maths | Safety score, buy check, risk/stress, valuation, crises, moat | `app/safety/{score,check,risk,moat,profile}.py`, `app/valuation.py`, `app/crises.py`, `app/analytics.py` |
-| Market data | Provider protocol, mock/Finnhub/Yahoo/SEC EDGAR, routing and fallback, provenance | `app/market/*` |
+| Market data | Provider protocol, mock/Finnhub/Yahoo, routing and fallback, provenance | `app/market/*` |
 | AI | Tool catalogue, ModelDispatcher wiring, encrypted per-user settings | `app/ai/*` |
 | MCP server | Read-only tools for external agents, behind an MCP-token gate | `app/mcp_server.py` |
 | Alert pass | Alert evaluation for every user, started each trading day by a scheduled GitHub workflow | `app/worker.py`, `app/routers/internal.py`, `.github/workflows/alerts.yml` |
@@ -235,9 +235,9 @@ sequenceDiagram
   `web/src/lib/api.ts` uses for those routes. CI regenerates both and fails on drift. The deeper
   reports (stock safety, valuation, crises, portfolio risk, stress, research) are still plain
   `JSONDict`s mirrored by hand in `api.ts`.
-- **Provider responses are mapped defensively** (`.get` with defaults). A failed Yahoo or EDGAR call
+- **Provider responses are mapped defensively** (`.get` with defaults). A failed Yahoo call
   falls back to the primary provider. A failed quote marks the holding `stale` and prices it at cost.
-- **Upstream retries:** Finnhub and SEC EDGAR GETs retry 429/5xx and connection errors up to 3 attempts
+- **Upstream retries:** Finnhub GETs retry 429/5xx and connection errors up to 3 attempts
   with exponential backoff and full jitter, honouring a numeric `Retry-After` (capped at 4 s)
   (`app/market/retry.py`). Other 4xx are final.
 - **AI tool arguments** come from the model: `run_tool` validates them against the same bounds
@@ -259,7 +259,7 @@ sequenceDiagram
   - `AUTH_MODE=dev`, so the user is chosen by the bearer string.
 - **Boundaries faked only at true I/O:**
   - LLM vendors: ModelDispatcher `MockProvider` doubles (`fake_ai`).
-  - Finnhub and SEC EDGAR: `httpx.MockTransport` (`test_finnhub.py`, `test_edgar.py`).
+  - Finnhub: `httpx.MockTransport` (`test_finnhub.py`).
   - Yahoo: a fake `YahooClient` (`test_yahoo.py`, `test_market_routing.py`).
   - Google's Firebase signing keys: a locally generated RSA key (`test_auth.py`).
 - **Schema drift:** `test_db.py` compares the models with the migrated database. The baseline
@@ -271,5 +271,5 @@ sequenceDiagram
   - `tsc` and both web builds;
   - `cargo check` for the desktop shell;
   - the repo-map drift check.
-- **Not covered:** a live Firebase project, a live Finnhub key, live Yahoo or SEC EDGAR replies, and end-to-end tests of the
+- **Not covered:** a live Firebase project, a live Finnhub key, live Yahoo replies, and end-to-end tests of the
   Tauri app.

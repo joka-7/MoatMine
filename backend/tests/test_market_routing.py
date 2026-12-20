@@ -1,4 +1,4 @@
-"""What the router asks Yahoo and SEC EDGAR for, and how it falls back to the primary provider."""
+"""What the router asks Yahoo for, and how it falls back to the primary provider."""
 
 import asyncio
 from datetime import UTC, date, datetime
@@ -13,6 +13,7 @@ from app.market.base import FUNDAMENTAL_KEYS, Candle
 from app.market.finnhub import FinnhubProvider
 from app.market.mock import MockProvider
 from app.market.sources import MOCK_FALLBACK, source_label, track_sources
+from app.market.statements import Annual
 from app.market.yahoo import PriceHistory, YahooProvider
 
 START = int(datetime(2024, 1, 1, tzinfo=UTC).timestamp())
@@ -34,9 +35,10 @@ class FakeYahoo:
     """A yfinance stand-in that counts calls; `fail` makes every call raise."""
 
     def __init__(self, bars: list[Candle] | None = None, currency: str = "USD", info: JSONDict | None = None,
-                 quotes: list[JSONDict] | None = None, fail: bool = False):
+                 quotes: list[JSONDict] | None = None, annual: Annual | None = None, fail: bool = False):
         self.bars = YAHOO_BARS if bars is None else bars
         self.currency, self._info, self.quotes, self.fail = currency, info or {}, quotes or [], fail
+        self._annual = annual or {}
         self.calls: list[str] = []
 
     def _call(self, name: str) -> None:
@@ -67,6 +69,10 @@ class FakeYahoo:
     def search(self, query: str) -> list[JSONDict]:
         self._call("search")
         return self.quotes
+
+    def annual(self, symbol: str) -> Annual:
+        self._call("annual")
+        return self._annual
 
 
 class Finnhub:
@@ -167,49 +173,38 @@ def test_company_prefers_yahoo_and_logs_the_fallback_when_it_fails(caplog):
     assert rec.method == "company" and rec.error == "YahooError" and rec.cause == "ConnectionError"
 
 
-class FakeEdgar:
-    name = "edgar"
-
-    def __init__(self, fundamentals: JSONDict | None = None, history: list[JSONDict] | None = None, fail: bool = False):
-        self._f, self._h, self.fail = fundamentals or {"statements": None}, history or [], fail
-
-    async def fundamentals(self, symbol: str) -> JSONDict:
-        if self.fail:
-            raise httpx.ConnectError("SEC is unreachable")
-        return self._f
-
-    async def history(self, symbol: str) -> list[JSONDict]:
-        if self.fail:
-            raise httpx.ConnectError("SEC is unreachable")
-        return self._h
+B = 1_000_000_000
+USD = {"currency": "USD", "financialCurrency": "USD"}
+ANNUAL: Annual = {y: {"revenue": r * B, "operating_income": r * B / 4, "equity": 50 * B} for y, r in
+                  [(2024, 40), (2023, 36), (2022, 33), (2021, 30)]}
+ANNUAL[2024].update(eps=6.5, shares=B)
 
 
-def test_edgar_fundamentals_win_where_they_have_a_value_and_the_primary_fills_the_rest():
-    edgar = FakeEdgar({"eps": 6.5, "eps_growth_5y": None, "statements": {"current": {"revenue": 1.0}, "prior": None}})
-    f = asyncio.run(RoutedProvider(MockProvider(), edgar=edgar).fundamentals("AAPL"))  # type: ignore[arg-type]
-    primary = asyncio.run(MockProvider().fundamentals("AAPL"))
-    assert f["eps"] == 6.5 and f["eps_growth_5y"] == primary["eps_growth_5y"]
-    assert f["statements"] == {"current": {"revenue": 1.0}, "prior": None}
-
-
-@pytest.mark.parametrize("edgar", [FakeEdgar(fail=True), FakeEdgar()], ids=["SEC unreachable", "not an SEC filer"])
-def test_without_edgar_data_fundamentals_and_history_are_the_primarys(edgar):
-    p = RoutedProvider(MockProvider(), edgar=edgar)
+def test_yahoo_fundamentals_win_where_they_have_a_value_and_the_primary_fills_the_rest():
+    p = RoutedProvider(MockProvider(), YahooProvider(FakeYahoo(info=USD, annual=ANNUAL)))
     f, primary = asyncio.run(p.fundamentals("AAPL")), asyncio.run(MockProvider().fundamentals("AAPL"))
-    assert {k: f.get(k) for k in [*FUNDAMENTAL_KEYS, "statements"]} == {k: primary.get(k) for k in [*FUNDAMENTAL_KEYS, "statements"]}
+    assert f["eps"] == 6.5 and f["bvps"] == 50.0
+    assert f["eps_growth_5y"] == primary["eps_growth_5y"]  # four years of statements give no 5-year growth
+    assert f["statements"]["current"]["revenue"] == 40_000.0
+
+
+@pytest.mark.parametrize("yahoo", [FakeYahoo(fail=True), FakeYahoo()], ids=["Yahoo unreachable", "no statements"])
+def test_without_yahoo_statements_fundamentals_and_history_are_the_primarys(yahoo):
+    p = RoutedProvider(MockProvider(), YahooProvider(yahoo))
+    f, primary = asyncio.run(p.fundamentals("AAPL")), asyncio.run(MockProvider().fundamentals("AAPL"))
+    assert {k: f.get(k) for k in ["eps", "bvps", "statements"]} == {k: primary.get(k) for k in ["eps", "bvps", "statements"]}
     assert asyncio.run(p.history("AAPL")) == asyncio.run(MockProvider().history("AAPL"))
 
 
-def test_history_comes_from_edgar_when_it_has_years():
-    rows = [{"year": 2024, "revenue": 1.0}]
-    assert asyncio.run(RoutedProvider(MockProvider(), edgar=FakeEdgar(history=rows)).history("AAPL")) == rows  # type: ignore[arg-type]
+def test_history_comes_from_yahoo_when_it_has_years():
+    rows = asyncio.run(RoutedProvider(MockProvider(), YahooProvider(FakeYahoo(annual=ANNUAL))).history("AAPL"))
+    assert [r["year"] for r in rows] == [2024, 2023, 2022, 2021] and rows[0]["revenue"] == 40_000.0
 
 
-def test_tel_aviv_fundamentals_come_from_yahoo_without_edgar():
-    edgar = FakeEdgar(fail=True)
+def test_tel_aviv_fundamentals_come_from_yahoo_alone():
     yahoo = FakeYahoo(info={"currency": "ILA", "financialCurrency": "ILS", "trailingEps": 3.0})
-    f = asyncio.run(RoutedProvider(MockProvider(), YahooProvider(yahoo), edgar).fundamentals("LUMI.TA"))  # type: ignore[arg-type]
-    assert f["eps"] == 3.0 and f["statements"] is None
+    f = asyncio.run(RoutedProvider(MockProvider(), YahooProvider(yahoo)).fundamentals("LUMI.TA"))
+    assert f["eps"] == 3.0 and f["statements"] is None  # nothing from the primary's sample data
 
 
 def test_tel_aviv_fundamentals_are_empty_rather_than_an_error_when_yahoo_fails():
@@ -235,4 +230,4 @@ def test_a_company_page_reads_yahoos_summary_once_but_quotes_always_read_it_fres
 
 def test_provider_name_lists_the_sources_in_use():
     assert RoutedProvider(MockProvider()).name == "mock"
-    assert RoutedProvider(MockProvider(), YahooProvider(FakeYahoo()), FakeEdgar()).name == "mock+yahoo+edgar"  # type: ignore[arg-type]
+    assert RoutedProvider(MockProvider(), YahooProvider(FakeYahoo())).name == "mock+yahoo"

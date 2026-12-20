@@ -1,5 +1,6 @@
-"""Yahoo Finance through yfinance: daily prices back to the 1990s, dividends, splits, analyst price
-targets, company descriptions, and Tel Aviv (".TA") symbols, none of which Finnhub's free plan has.
+"""Yahoo Finance through yfinance: daily prices back to the 1990s, annual financial statements (about
+four years), dividends, splits, analyst price targets, company descriptions, and Tel Aviv (".TA")
+symbols, none of which Finnhub's free plan has.
 
 yfinance needs no key and has no published quota. Yahoo's terms allow personal use only, so this
 source is off unless YAHOO_ENABLED is set (README → Market data). yfinance blocks, so every call
@@ -17,6 +18,7 @@ from app.cache import ttl_cache
 from app.errors import MarketDataError
 from app.jsontypes import JSONDict
 from app.market.base import Candle, Quote
+from app.market.statements import Annual, fundamentals_from, history_rows
 
 logger = logging.getLogger(__name__)
 
@@ -59,6 +61,8 @@ class YahooClient(Protocol):
 
     def search(self, query: str) -> list[JSONDict]: ...
 
+    def annual(self, symbol: str) -> Annual: ...
+
 
 def _num(v: object) -> float | None:
     """A finite number, or None (Yahoo leaves gaps as None, NaN or strings)."""
@@ -91,6 +95,52 @@ def events_from_series(series: object) -> list[tuple[date, float]]:
     """yfinance's dividends or splits Series (date index → value) as (day, value), newest first."""
     out = [(index.date(), v) for index, value in series.items() if (v := _num(value)) is not None]  # type: ignore[attr-defined]
     out.sort(key=lambda e: e[0], reverse=True)
+    return out
+
+
+# Annual field → yfinance statement rows (pretty=False names) that report it, most preferred first
+INCOME_ROWS: dict[str, tuple[str, ...]] = {
+    "revenue": ("TotalRevenue", "OperatingRevenue"),
+    "cost_of_revenue": ("CostOfRevenue",),
+    "gross_profit": ("GrossProfit",),
+    "operating_income": ("OperatingIncome", "EBIT"),
+    "net_income": ("NetIncomeCommonStockholders", "NetIncome"),
+    "eps": ("DilutedEPS", "BasicEPS"),
+    "shares": ("DilutedAverageShares", "BasicAverageShares"),
+    "depreciation": ("ReconciledDepreciation", "DepreciationAndAmortization"),
+}
+BALANCE_ROWS: dict[str, tuple[str, ...]] = {
+    "total_assets": ("TotalAssets",),
+    "current_assets": ("CurrentAssets",),
+    "current_liabilities": ("CurrentLiabilities",),
+    "total_liabilities": ("TotalLiabilitiesNetMinorityInterest",),
+    "equity": ("StockholdersEquity",),
+    "long_term_debt": ("LongTermDebt", "LongTermDebtAndCapitalLeaseObligation"),
+    "debt": ("TotalDebt",),
+    "debt_current": ("CurrentDebt", "CurrentDebtAndCapitalLeaseObligation"),
+    "cash": ("CashAndCashEquivalents",),
+    "retained_earnings": ("RetainedEarnings",),
+}
+CASHFLOW_ROWS: dict[str, tuple[str, ...]] = {
+    "operating_cash_flow": ("OperatingCashFlow",),
+    "capex": ("CapitalExpenditure",),  # negative on Yahoo; kept positive here
+    "dividends_paid": ("CashDividendsPaid", "CommonStockDividendPaid"),  # likewise
+}
+_OUTFLOWS = frozenset({"capex", "dividends_paid"})
+
+
+def annual_from_frames(*statements: tuple[object, dict[str, tuple[str, ...]]]) -> Annual:
+    """yfinance's yearly statement DataFrames (rows: line items, columns: fiscal year ends) as an Annual table."""
+    out: Annual = {}
+    for frame, rows in statements:
+        index = set(getattr(frame, "index", []))
+        for field, names in rows.items():
+            for name in (n for n in names if n in index):
+                for when, value in frame.loc[name].items():  # type: ignore[attr-defined]
+                    v = _num(value)
+                    if v is None or not hasattr(when, "year"):
+                        continue
+                    out.setdefault(int(when.year), {}).setdefault(field, abs(v) if field in _OUTFLOWS else v)
     return out
 
 
@@ -135,6 +185,14 @@ class YFinanceClient:
         quotes = yf.Search(query, max_results=10, news_count=0, lists_count=0).quotes
         return [dict(q) for q in quotes if isinstance(q, dict)] if isinstance(quotes, list) else []
 
+    def annual(self, symbol: str) -> Annual:
+        import yfinance as yf
+
+        t = yf.Ticker(symbol)
+        return annual_from_frames((t.get_income_stmt(pretty=False), INCOME_ROWS),
+                                  (t.get_balance_sheet(pretty=False), BALANCE_ROWS),
+                                  (t.get_cash_flow(pretty=False), CASHFLOW_ROWS))
+
 
 def _split_ratio(v: float) -> str:
     """Yahoo's split factor (4.0 for a 4-for-1, 0.1 for a 1-for-10) as "to:from", like Finnhub's."""
@@ -144,6 +202,11 @@ def _split_ratio(v: float) -> str:
 @ttl_cache(3600)  # one company page reads info three times (profile, dividends, targets)
 async def _cached_info(provider: "YahooProvider", symbol: str) -> JSONDict:
     return await provider.fresh_info(symbol)
+
+
+@ttl_cache(12 * 3600)  # statements change once a quarter at most
+async def _cached_annual(provider: "YahooProvider", symbol: str) -> Annual:
+    return await provider._call(provider._client.annual, symbol)
 
 
 class YahooProvider:
@@ -295,25 +358,39 @@ class YahooProvider:
 
         return {"high": scaled("high"), "low": scaled("low"), "mean": scaled("mean"), "median": scaled("median"), "updated": ""}
 
+    async def history(self, symbol: str) -> list[JSONDict]:
+        """Annual figures, newest first, in millions of the currency the company reports in."""
+        return history_rows(await _cached_annual(self, symbol))
+
     async def fundamentals(self, symbol: str) -> JSONDict:
-        """Valuation inputs from Yahoo's summary, for listings with no SEC filings (Tel Aviv). No statements."""
+        """Valuation inputs from the annual statements, gaps filled from Yahoo's summary.
+
+        When the company reports in another currency than its shares trade in (Teva reports in
+        dollars, trades in shekels in Tel Aviv), per-share and money inputs would be compared with
+        the price in the wrong unit, so they are left out; the statements themselves stay.
+        """
         info, currency, factor = await self._info(symbol)
+        f = fundamentals_from(await _cached_annual(self, symbol))
         same = self._same_currency(info, currency)
         shares = _num(info.get("sharesOutstanding"))
         ebitda, debt, cash = (_num(info.get(k)) for k in ("ebitda", "totalDebt", "totalCash"))
         rate = _num(info.get("dividendRate"))
+        summary: JSONDict = {
+            "eps": _num(info.get("trailingEps")),
+            "bvps": _num(info.get("bookValue")),
+            "ebitda": round(ebitda / M, 1) if ebitda is not None else None,
+            "net_debt": round((debt - cash) / M, 1) if debt is not None and cash is not None else None,
+        }
+        money = ("eps", "bvps", "fcf_per_share", "ebitda", "net_debt")
+        out: JSONDict = {k: (f.get(k) if f.get(k) is not None else summary.get(k)) if same else None for k in money}
         return {
-            "eps": _num(info.get("trailingEps")) if same else None,
-            "bvps": _num(info.get("bookValue")) if same else None,
-            "fcf_per_share": None,
-            "dividend_per_share": round(rate * factor, 4) if rate is not None else None,
-            "eps_growth_5y": None,
-            "revenue_growth_5y": None,
-            "shares_outstanding": round(shares / M, 1) if shares else None,
-            "ebitda": round(ebitda / M, 1) if ebitda is not None and same else None,
-            "net_debt": round((debt - cash) / M, 1) if debt is not None and cash is not None and same else None,
+            **out,
+            "dividend_per_share": round(rate * factor, 4) if rate is not None else f.get("dividend_per_share") if same else None,
+            "eps_growth_5y": f.get("eps_growth_5y") if same else None,
+            "revenue_growth_5y": f.get("revenue_growth_5y"),
+            "shares_outstanding": round(shares / M, 1) if shares else f.get("shares_outstanding"),
             "roic_5y": None,
-            "statements": None,
+            "statements": f.get("statements"),
         }
 
     async def search(self, query: str) -> list[JSONDict]:

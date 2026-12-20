@@ -7,12 +7,10 @@ API share one version.
 ## [Unreleased]
 
 ### Changed
-- Market data beyond Finnhub's free plan now comes from two free sources instead of FMP, and `FMP_API_KEY` is no longer read. **Action needed before deploying:** set `SEC_USER_AGENT` in Render (the app's name and a contact email, which the SEC requires); the blueprint sets `YAHOO_ENABLED=true`.
-  - **Yahoo Finance** (`yfinance`, no key, personal use only): daily, weekly and monthly chart prices back to the 1990s when Finnhub's plan has no candles, company descriptions, dividends, splits and analyst price targets.
-  - **SEC EDGAR** (public data, no key): up to 10 years of annual statements for every company that files with the SEC in US GAAP, so the Moat grade, Piotroski, Altman and valuation work beyond the few sample companies FMP's free plan allowed.
+- Market data beyond Finnhub's free plan now comes from Yahoo Finance (`yfinance`, free, no key, personal use only) instead of FMP, and `FMP_API_KEY` is no longer read. The blueprint sets `YAHOO_ENABLED=true`. Yahoo gives daily, weekly and monthly chart prices back to the 1990s when Finnhub's plan has no candles, about four years of annual statements, so the Moat grade, Piotroski, Altman and valuation work beyond the few sample companies FMP's free plan allowed, and company descriptions, dividends, splits and analyst price targets.
 
 ### Added
-- Tel Aviv listings (for example `TEVA.TA`) in search, quotes, charts, the company page and the portfolio, through Yahoo, with prices converted from agorot to shekels. They have no financial statements yet.
+- Tel Aviv listings (for example `TEVA.TA`) in search, quotes, charts, the company page and the portfolio, through Yahoo, with prices converted from agorot to shekels, and their annual statements.
 
 ### Changed
 - The watchlist screener has a new layout. It is three numbered steps (where to look, what to look for, load and compare); the sector, industry and country boxes and the filters line up in even columns grouped as value and risk, performance, and place in the yearly range; and results are cards with the company name, price and key numbers instead of a 13-column table, with a sort menu and direction button. It reads on a phone too.

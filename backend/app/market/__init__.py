@@ -14,12 +14,11 @@ from app.market.base import FUNDAMENTAL_KEYS, Candle, MarketProvider, NewsItem, 
 from app.market.yahoo import YahooError, is_tase
 
 if TYPE_CHECKING:
-    from app.market.edgar import EdgarProvider
     from app.market.yahoo import YahooProvider
 
 logger = logging.getLogger(__name__)
 
-# what a Yahoo or EDGAR call can fail with: network/HTTP errors, or a reply shaped differently than mapped
+# what a Yahoo call can fail with: YahooError wraps yfinance's own; the rest are mapping slips
 _FAILURES = (YahooError, httpx.HTTPError, KeyError, IndexError, TypeError, ValueError)
 
 
@@ -45,22 +44,19 @@ async def _yahoo_search(provider: "RoutedProvider", query: str) -> list[JSONDict
 
 
 class RoutedProvider:
-    """The primary provider (mock / finnhub), filled in by two free sources when configured:
+    """The primary provider (mock / finnhub), filled in by Yahoo (yfinance) when YAHOO_ENABLED is set:
+    daily, weekly and monthly bars when the primary's plan has none, annual statements and the
+    valuation inputs built from them, company descriptions, dividends, splits and price targets,
+    and everything for Tel Aviv (".TA") symbols.
 
-    - Yahoo (yfinance): daily, weekly and monthly bars when the primary's plan has none, company
-      descriptions, dividends, splits and price targets, and everything for Tel Aviv (".TA") symbols.
-    - SEC EDGAR: annual statements and the valuation inputs built from them, for SEC filers.
-
-    Any failure of either falls back to the primary, so a missing source never breaks a page;
-    each fallback is logged so a block or a changed reply shows up in the logs.
+    Any Yahoo failure falls back to the primary, so a missing source never breaks a page; each
+    fallback is logged so a block or a changed reply shows up in the logs.
     """
 
-    def __init__(self, primary: MarketProvider, yahoo: "YahooProvider | None" = None,
-                 edgar: "EdgarProvider | None" = None):
+    def __init__(self, primary: MarketProvider, yahoo: "YahooProvider | None" = None):
         self.primary = primary
         self.yahoo = yahoo
-        self.edgar = edgar
-        self.name = primary.name + ("+yahoo" if yahoo else "") + ("+edgar" if edgar else "")
+        self.name = primary.name + ("+yahoo" if yahoo else "")
 
     def _yahoo_for(self, symbol: str) -> "YahooProvider | None":
         """Yahoo, when it is configured and `symbol` is a Tel Aviv listing the primary doesn't cover."""
@@ -154,26 +150,26 @@ class RoutedProvider:
         return out
 
     async def history(self, symbol: str) -> list[JSONDict]:
-        out: list[JSONDict] = await self._first(self.edgar, "history", symbol)
+        out: list[JSONDict] = await self._first(self.yahoo, "history", symbol)
         return out
 
     async def fundamentals(self, symbol: str) -> JSONDict:
         yahoo = self._yahoo_for(symbol)
-        if yahoo:  # no SEC filings and no free Finnhub data for Tel Aviv listings
+        if yahoo:  # no free Finnhub data for Tel Aviv listings
             try:
                 return await yahoo.fundamentals(symbol)
             except _FAILURES as e:  # the pages built on this say "no data" rather than fail
                 logger.warning("yahoo fundamentals failed", extra={"symbol": symbol, **describe_error(e)})
                 return {**dict.fromkeys(FUNDAMENTAL_KEYS), "statements": None}
         base = await self.primary.fundamentals(symbol)
-        if not self.edgar:
+        if not self.yahoo:
             return base
         try:
-            f = await self.edgar.fundamentals(symbol)
+            f = await self.yahoo.fundamentals(symbol)
         except _FAILURES as e:
-            logger.warning("edgar failed; using primary provider", extra={"method": "fundamentals", "symbol": symbol, **describe_error(e)})
+            logger.warning("yahoo failed; using primary provider", extra={"method": "fundamentals", "symbol": symbol, **describe_error(e)})
             return base
-        # EDGAR wins where it has a value; the primary fills the gaps (e.g. the 5-year ROIC average)
+        # Yahoo wins where it has a value; the primary fills the gaps (e.g. 5-year growth, ROIC)
         merged = {k: f.get(k) if f.get(k) is not None else base.get(k) for k in FUNDAMENTAL_KEYS}
         merged["statements"] = f.get("statements") or base.get("statements")
         return merged
@@ -195,9 +191,4 @@ def get_provider() -> RoutedProvider:
         from app.market.yahoo import YahooProvider
 
         yahoo = YahooProvider()
-    edgar = None
-    if s.sec_user_agent:
-        from app.market.edgar import EdgarProvider
-
-        edgar = EdgarProvider(s.sec_user_agent)
-    return RoutedProvider(primary, yahoo, edgar)
+    return RoutedProvider(primary, yahoo)

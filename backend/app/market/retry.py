@@ -1,6 +1,6 @@
 """Retrying GETs for the upstream market-data APIs.
 
-Free-tier Finnhub and SEC EDGAR answer bursts with 429 and have the odd 5xx; one retry pass with
+Free-tier Finnhub answers bursts with 429 and have the odd 5xx; one retry pass with
 exponential backoff and full jitter rides those out without hammering the API. Anything else
 (4xx such as 401/403 for a paid endpoint) is final and raised straight away.
 """

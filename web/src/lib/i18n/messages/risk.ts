@@ -195,7 +195,7 @@ export const en = {
 
   "risk.moat.title": "Moat over the years",
   "risk.moat.label": "Moat",
-  "risk.moat.empty": "Needs 4+ years of annual statements, which SEC EDGAR has for US-listed filers. Set {key} on the backend; until then the Moat grade uses the 5-year return-on-capital average only, when the data provider has it.",
+  "risk.moat.empty": "Needs 4+ years of annual statements. Set {key} on the backend; until then the Moat grade uses the 5-year return-on-capital average only, when the data provider has it.",
   "risk.moat.avgRoic": "Avg return on capital",
   "risk.moat.roicConsistency": "{pct} of years ≥ 10%",
   "risk.moat.grossMargin": "Gross margin",
@@ -406,7 +406,7 @@ export const he: { readonly [K in keyof typeof en]: string } = {
 
   "risk.moat.title": "החפיר לאורך השנים",
   "risk.moat.label": "חפיר",
-  "risk.moat.empty": "נדרשים דוחות שנתיים של 4 שנים לפחות, ו-SEC EDGAR מספק אותם לחברות שמדווחות ל-SEC. הגדירו {key} בשרת; עד אז ציון החפיר מבוסס רק על ממוצע התשואה על ההון ל-5 שנים, כשספק הנתונים מספק אותו.",
+  "risk.moat.empty": "נדרשים דוחות שנתיים של 4 שנים לפחות. הגדירו {key} בשרת; עד אז ציון החפיר מבוסס רק על ממוצע התשואה על ההון ל-5 שנים, כשספק הנתונים מספק אותו.",
   "risk.moat.avgRoic": "תשואה ממוצעת על ההון",
   "risk.moat.roicConsistency": "{pct} מהשנים ≥ 10%",
   "risk.moat.grossMargin": "שיעור רווח גולמי",
