@@ -9,7 +9,7 @@ const valuation = (upside_pct: number) => ({ summary: { fair_value: 100, upside_
 const analysts = (buy: number, sell: number) => ({ recommendations: [{ period: "", strong_buy: 0, buy, hold: 0, sell, strong_sell: 0 }] }) as unknown as Analysts;
 const ratios = { price: { sma200: 50 } } as unknown as Ratios;
 const portfolio = (value: number) => ({
-  holdings: [{ symbol: "AAPL", quantity: 1, value, cost: 50 }, { symbol: "AAPL", quantity: 3, value: 0, cost: 250 }, { symbol: "MSFT", quantity: 1, value: 9, cost: 9 }],
+  holdings: [{ symbol: "AAPL", quantity: 1, value, avg_cost: 50 }, { symbol: "AAPL", quantity: 3, value: 0, avg_cost: 90 }, { symbol: "MSFT", quantity: 1, value: 9, avg_cost: 9 }],
   totals: { net_worth: 1000 },
 }) as unknown as Portfolio;
 
@@ -40,7 +40,7 @@ describe("decisionPoints", () => {
 
 describe("averageCost", () => {
   it("weights each position by its shares, and is null for a stock not held", () => {
-    expect(averageCost(portfolio(1), "AAPL")).toBe(75); // (50 + 250) / 4 shares
+    expect(averageCost(portfolio(1), "AAPL")).toBe(80); // (1 x 50 + 3 x 90) / 4 shares
     expect(averageCost(portfolio(1), "TSLA")).toBeNull();
   });
 });

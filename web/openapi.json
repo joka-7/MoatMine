@@ -481,6 +481,32 @@
         "title": "CheckSafetyOut",
         "type": "object"
       },
+      "FxOut": {
+        "properties": {
+          "as_of": {
+            "title": "As Of",
+            "type": "string"
+          },
+          "rates": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "title": "Rates",
+            "type": "object"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "as_of",
+          "source",
+          "rates"
+        ],
+        "title": "FxOut",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -2110,6 +2136,33 @@
         "summary": "Read All",
         "tags": [
           "targets"
+        ]
+      }
+    },
+    "/fx": {
+      "get": {
+        "description": "US dollars per unit of each supported currency, for totals worked out on the device.",
+        "operationId": "exchange_rates_fx_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FxOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Exchange Rates",
+        "tags": [
+          "news"
         ]
       }
     },

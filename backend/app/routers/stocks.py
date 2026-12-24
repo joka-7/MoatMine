@@ -13,13 +13,13 @@ from app.crises import bad_times
 from app.db import get_db
 from app.jsontypes import JSONDict
 from app.market import get_provider
-from app.market.base import RESOLUTION_SECONDS, Candle, MarketProvider, NewsItem, Quote
+from app.market.base import RESOLUTION_SECONDS, Candle, FxRates, MarketProvider, NewsItem, Quote
 from app.market.sources import source_label, track_sources
 from app.models import StockNote
 from app.ratelimit import rate_limited
 from app.research import news_feed, news_summary, valuation
 from app.research import ratios as research_ratios
-from app.schemas import CandleOut, NoteIn, NoteOut, QuoteOut, RatiosOut
+from app.schemas import CandleOut, FxOut, NoteIn, NoteOut, QuoteOut, RatiosOut
 from app.valuation import Assumptions
 
 # every market-data route spends the server's provider quota: signed-in users only, rate-limited
@@ -184,6 +184,12 @@ async def summarize_news(
 ) -> JSONDict:
     """AI digest of recent headlines with a sentiment label (fast model, cached 1h)."""
     return await news_summary(db, user, provider, _sym(symbol), days, language)
+
+
+@feed_router.get("/fx", response_model=FxOut)
+async def exchange_rates(provider: MarketProvider = Depends(get_provider)) -> FxRates:
+    """US dollars per unit of each supported currency, for totals worked out on the device."""
+    return await provider.fx_rates()
 
 
 @feed_router.get("/news/feed")

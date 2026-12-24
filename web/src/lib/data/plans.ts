@@ -6,6 +6,7 @@ import { isLocalMode } from "../localMode";
 import { newId } from "../store";
 import { portfolioStore } from "../store/shared";
 import type { JsonObject, NoteRecord, PlanRecord } from "../store";
+import { inDollars } from "./fx";
 import { getPortfolio, LOCAL_BOOK } from "./portfolio";
 import { checkOnDevice } from "./safetyCheck";
 
@@ -28,7 +29,7 @@ const quoteOf = (symbol: string): Promise<Quote> => api<Quote>(`/stocks/${encode
 export async function checkQuantity(symbol: string, quantity: number, paper: boolean, local: boolean): Promise<CheckResult> {
   if (!local) return api<CheckResult>("/safety/check", { method: "POST", json: { symbol, quantity, mode: paper ? "paper" : "real" } });
   const { price } = await quoteOf(symbol);
-  return { ...(await checkOnDevice(symbol, quantity * price, await getPortfolio(LOCAL_BOOK, true))), price };
+  return { ...(await checkOnDevice(symbol, await inDollars(symbol, quantity * price), await getPortfolio(LOCAL_BOOK, true))), price };
 }
 
 /** The plan as the page shows it: a cooling-off plan whose wait is over reads as ready. */
@@ -68,7 +69,7 @@ export async function createPlan(input: PlanInput): Promise<BuyPlan> {
   if (!(await store.get("accounts", String(input.account_id)))) throw localizedError("account not found");
   const symbol = input.symbol.trim().toUpperCase();
   const { price } = await quoteOf(symbol);
-  const check = await checkOnDevice(symbol, input.quantity * price, await getPortfolio(LOCAL_BOOK, true));
+  const check = await checkOnDevice(symbol, await inDollars(symbol, input.quantity * price), await getPortfolio(LOCAL_BOOK, true));
   if (check.requires_note && input.note.trim().length < MIN_NOTE_CHARS) {
     throw localizedError(`This buy breaks some of your rules. Write why you still want it (${MIN_NOTE_CHARS}+ characters).`);
   }
@@ -113,7 +114,7 @@ async function executeClaimed(claimed: PlanRecord, now: Date): Promise<BuyPlan> 
   const store = await portfolioStore();
   // prices and the portfolio may have moved during cooling-off
   const { price } = await quoteOf(p.symbol);
-  const recheck = await checkOnDevice(p.symbol, p.quantity * price, await getPortfolio(LOCAL_BOOK, true));
+  const recheck = await checkOnDevice(p.symbol, await inDollars(p.symbol, p.quantity * price), await getPortfolio(LOCAL_BOOK, true));
   if (recheck.verdict === "block") {
     await savePlan({ ...p, status: "blocked", verdict: "block", check: recheck as unknown as JsonObject });
     throw localizedError("The buy no longer passes your rules.");

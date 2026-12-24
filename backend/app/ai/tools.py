@@ -78,8 +78,8 @@ def _mode(args: JSONDict) -> BookMode:
 # read_only: False marks a tool that changes the user's data. Those need the user's own say-so
 # (see run_tool) and are never served over MCP.
 TOOL_SPECS: list[JSONDict] = [
-    {"name": "get_portfolio", "read_only": True, "description": "User's accounts, holdings with P/L and weights, and totals for the real-money or the paper book.", "parameters": _mode_param()},
-    {"name": "get_quote", "read_only": True, "description": "Latest quote for a symbol.", "parameters": _sym_param()},
+    {"name": "get_portfolio", "read_only": True, "description": "User's accounts, holdings with P/L and weights, and totals for the real-money or the paper book. Price and average cost are in the holding's own currency; values, cost, P/L and totals are in US dollars.", "parameters": _mode_param()},
+    {"name": "get_quote", "read_only": True, "description": "Latest quote for a symbol, in its own currency (shekels for .TA symbols, else US dollars).", "parameters": _sym_param()},
     {"name": "get_ratios", "read_only": True, "description": "Fundamental ratios (P/E, ROE, margins…) and 1-year price/risk stats (volatility, drawdown, Sharpe, RSI).", "parameters": _sym_param()},
     {"name": "get_news", "read_only": True, "description": "Recent company news headlines for a symbol.", "parameters": _sym_param()},
     {"name": "get_company", "read_only": True, "description": "Company profile: description, sector, industry, employees, website, IPO date, market cap.", "parameters": _sym_param()},
@@ -114,7 +114,7 @@ TOOL_SPECS: list[JSONDict] = [
         "description": "Check a proposed buy against the user's risk rules: pass / warn / block with each rule's result. Run this before discussing any buy.",
         "parameters": {
             "type": "object",
-            "properties": {"symbol": {"type": "string"}, "amount": {"type": "number", "description": "money to invest"}, **_MODE_PROP},
+            "properties": {"symbol": {"type": "string"}, "amount": {"type": "number", "description": "money to invest, in US dollars"}, **_MODE_PROP},
             "required": ["symbol", "amount"],
         },
     },

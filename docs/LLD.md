@@ -7,7 +7,7 @@ Contracts and the logic that isn't obvious, as built. Each section names the
 
 | Contract | Kind | Implementations / users | Implements (HLD) |
 |---|---|---|---|
-| `MarketProvider` (`app/market/base.py`) | `Protocol`: `quote`, `candles`, `metrics`, `news`, `profile`, `search`, `company`, `earnings`, `recommendations`, `price_target`, `dividends`, `splits`, `fundamentals`, `history` | `MockProvider`, `FinnhubProvider` (also `live_candles` → bars, `[]` or None when its plan refuses, and `sample_candles`), `RoutedProvider` (primary + optional `YahooProvider`; `candles` goes primary → Yahoo end-of-day (`daily_candles`, rolled up by `app/market/bars.py` `regroup`, daily/weekly/monthly, cached 6 h per symbol and year) → sample bars; Tel Aviv `.TA` symbols skip the primary for quote, profile, metrics, candles and fundamentals; `history` and `fundamentals` take Yahoo first). `YahooProvider` reads yfinance through the `YahooClient` protocol (`YFinanceClient`, blocking, run in a thread), converts agorot to shekels, caches the summary 1 h (never for quotes) and the annual statements 12 h; `app/market/statements.py` turns statements into `history` rows and `fundamentals` inputs | Static view: market data; NFR: runs without keys |
+| `MarketProvider` (`app/market/base.py`) | `Protocol`: `quote`, `candles`, `metrics`, `news`, `fx_rates` (dollars per unit: `EcbRates` in `app/market/fx.py` for Finnhub, fixed sample rates for the mock), `profile`, `search`, `company`, `earnings`, `recommendations`, `price_target`, `dividends`, `splits`, `fundamentals`, `history` | `MockProvider`, `FinnhubProvider` (also `live_candles` → bars, `[]` or None when its plan refuses, and `sample_candles`), `RoutedProvider` (primary + optional `YahooProvider`; `candles` goes primary → Yahoo end-of-day (`daily_candles`, rolled up by `app/market/bars.py` `regroup`, daily/weekly/monthly, cached 6 h per symbol and year) → sample bars; Tel Aviv `.TA` symbols skip the primary for quote, profile, metrics, candles and fundamentals; `history` and `fundamentals` take Yahoo first). `YahooProvider` reads yfinance through the `YahooClient` protocol (`YFinanceClient`, blocking, run in a thread), converts agorot to shekels, caches the summary 1 h (never for quotes) and the annual statements 12 h; `app/market/statements.py` turns statements into `history` rows and `fundamentals` inputs | Static view: market data; NFR: runs without keys |
 | `Quote`, `Candle`, `NewsItem` | `TypedDict` | Returned by every provider | Data validation / I/O |
 | `Rules`, `Candidate`, `Book` (`app/safety/check.py`) | frozen dataclasses | Input to the pure `check_buy` | Functional: buy check |
 | `StockFacts` (`app/safety/score.py`) | frozen dataclass | Input to the pure `safety_score` | Functional: safety score |
@@ -125,6 +125,7 @@ Important ones:
 | `GET /safety/portfolio?mode=` | — | `{mode, total_value, volatility_pct, beta, var95_1d, var95_1m, max_drawdown_pct, sectors{}, correlation{symbols, matrix}, breaches[], rules{}, data_source}` |
 | `GET /safety/stress?mode=` | — | `{mode, total_value, loss_limit_pct, betas{}, scenarios[{key, name, kind, change, change_pct, worst[], holdings[], breaches_limit}], data_source, note, as_of}` |
 | `POST /plans` / `POST /plans/{id}/execute` | `{account_id, symbol, quantity, note}` | `{id, status, verdict, available_at, check, executed_holding_id, …}`; 409 = blocked or short of cash, 422 = reason needed |
+| `GET /fx` | | `{as_of, source, rates}`: US dollars per unit of USD, ILS, EUR, GBP; `source` `ecb` or `mock` |
 | `GET /screener/metrics?symbols=A,B,…` (1–30 symbols) | comma-separated tickers | `{rows[], data_source}`; each row `{symbol, price, perf_1m, perf_3m, perf_6m, perf_12m, momentum, vs_sma50, vs_sma200, rsi14, high_52w, low_52w, pct_from_high, pct_from_low, volatility_pct, max_drawdown_pct, pe, dividend_yield, beta}` (unknowns null) or `{symbol, error}` where `error` is `rate_limited`, `timeout` (20 s per company) or `no_data`; behind the `market` rate limit; sends no user data (`app/routers/screener.py`, `app/screener.py`) |
 | `GET /me/data` / `DELETE /me/data` | — | export: `{accounts[], holdings[], watchlist[], notes[], targets[], alerts[], plans[], risk_profile}` in the API's field names; delete: row counts per table. Leaves AI settings and MCP tokens alone (`app/routers/me.py`) |
 | `GET /stocks/{s}/candles` | `resolution, start, end` | `Candle[]` + header `X-Data-Source` |
@@ -206,6 +207,7 @@ mapping lives in one place: the exception handlers in `app/main.py`.
 | `ConfigError` | `get_settings()` on invalid or unsafe settings | never served: the process doesn't start |
 | `InsufficientPaperCashError` | `pay_for_paper_buy` | 409, mapped in the route so the body can include the safety check |
 | `MarketDataError` | providers with no usable value (e.g. Finnhub's `c=0` quote) | 502 (`market_data_missing` handler) |
+| `ExchangeRateError` (a `MarketDataError`) | `app/market/fx.py`, when an amount needs a rate and there is none | 502; the worker skips only that user's portfolio alerts |
 | `DispatchError(status, payload)` | `app/ai/dispatcher.py` around ModelDispatcher | its own status and payload (`dispatch_failed` handler) |
 
 Other errors:
@@ -265,6 +267,7 @@ I/O boundaries (HTTP transport, LLM vendor, JWKS).
 | Data-source labelling (nested, concurrent) | `test_sources.py`, `test_finnhub.py` | `httpx.MockTransport` |
 | Finnhub mapping and errors | `test_finnhub.py` | `httpx.MockTransport` |
 | Statements → history and valuation inputs (hand-checkable numbers) | `test_statements.py` | none (pure) |
+| Exchange rates: the bank's file, conversion, last-rates fallback, mixed-currency totals, paper cash and checks | `test_fx.py` | `httpx.MockTransport`, sample rates |
 | Yahoo mapping, statement rows, units and agorot → shekels | `test_yahoo.py` | a fake `YahooClient`, small pandas frames |
 | Routing and fallback logging; daily bars rolled up; quotes and news shared between refreshes | `test_market_routing.py`, `test_bars.py` | `httpx.MockTransport`, fake `YahooClient` |
 | `current_user` (Firebase ID token: valid, expired, wrong issuer, key or project, missing claims, HS256) | `test_auth.py` | JWKS client → local RSA key |

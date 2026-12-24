@@ -94,8 +94,9 @@ MoatMine/
 │   │   ├── market/                               # Market-data providers (mock, Finnhub, Yahoo) behind one protocol
 │   │   │   ├── __init__.py                       # RoutedProvider (primary provider filled in by Yahoo, quotes and news briefly…
 │   │   │   ├── bars.py                           # Rolling daily bars up to weeks and months, for sources that only have…
-│   │   │   ├── base.py                           # MarketProvider protocol and the Quote/Candle/NewsItem shapes every provider…
+│   │   │   ├── base.py                           # MarketProvider protocol and the Quote/Candle/NewsItem/FxRates shapes every…
 │   │   │   ├── finnhub.py                        # Finnhub provider. Free tier covers quote, news, metrics, profile, search.
+│   │   │   ├── fx.py                             # Exchange rates: which currency a symbol trades in, and what each currency is…
 │   │   │   ├── mock.py                           # Deterministic fake market data so the app runs end-to-end without any API key.
 │   │   │   ├── retry.py                          # Retrying GETs for the upstream market-data APIs.
 │   │   │   ├── sources.py                        # Which data actually fed a computation, tracked per task rather than on the…
@@ -172,6 +173,7 @@ MoatMine/
 │   │   ├── test_db.py                            # Migrations match the models; readiness check reports DB and schema state
 │   │   ├── test_dispatcher.py                    # The server-wide AI budget: per-user quotas alone don't stop many accounts…
 │   │   ├── test_finnhub.py                       # Finnhub provider against canned HTTP responses (no network).
+│   │   ├── test_fx.py                            # Exchange rates: the bank's file, conversion, and every place money in two…
 │   │   ├── test_hardening.py                     # Response headers, input bounds and what the API publishes about itself.
 │   │   ├── test_internal.py                      # The scheduler route that starts an alert pass on hosting without background…
 │   │   ├── test_llm_json.py                      # Finding the JSON object in a model reply.
@@ -331,6 +333,7 @@ MoatMine/
 │   │   │   ├── ChatPanel.test.tsx
 │   │   │   ├── ChatPanel.tsx                     # Agent chat: model picker, formatted answers, saved conversation, suggestions
 │   │   │   ├── CompareChart.tsx                  # Several stocks on one chart as % change
+│   │   │   ├── CurrencyNote.tsx                  # Shows the exchange rates behind the dollar totals
 │   │   │   ├── DashboardBlocks.tsx               # Dashboard blocks: summary figures, holdings and targets
 │   │   │   ├── DashboardCustomiser.tsx           # Pick which dashboard blocks show, and their order
 │   │   │   ├── DecisionCard.tsx                  # Before you decide: points for and against a stock under the user's rules
@@ -344,7 +347,6 @@ MoatMine/
 │   │   │   ├── Markdown.test.tsx
 │   │   │   ├── Markdown.tsx                      # AI answers as React elements; never raw HTML
 │   │   │   ├── MarketStrip.tsx                   # Today's move of the main markets, through index funds
-│   │   │   ├── MixedCurrencyNotice.tsx           # Warns that shekel prices are summed as dollars
 │   │   │   ├── MoatCard.tsx                      # Moat grade: return on capital, margin stability, growth over the years
 │   │   │   ├── MoveDataCard.tsx
 │   │   │   ├── Nav.test.tsx
@@ -375,6 +377,7 @@ MoatMine/
 │   │   │   ├── calc/
 │   │   │   │   ├── analytics.ts
 │   │   │   │   ├── check.ts
+│   │   │   │   ├── currency.ts                   # Which currency a symbol trades in, and dollar conversion
 │   │   │   │   ├── portfolio.ts
 │   │   │   │   ├── profile.ts
 │   │   │   │   ├── pyformat.ts
@@ -389,6 +392,7 @@ MoatMine/
 │   │   │   │   ├── aiSettings.ts
 │   │   │   │   ├── alerts.test.ts
 │   │   │   │   ├── alerts.ts
+│   │   │   │   ├── fx.ts                         # Fetches exchange rates when an amount is not in dollars
 │   │   │   │   ├── history.test.ts
 │   │   │   │   ├── history.ts
 │   │   │   │   ├── migrate.test.ts

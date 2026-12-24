@@ -12,12 +12,14 @@ from app.errors import InsufficientPaperCashError
 from app.jsontypes import JSONDict
 from app.market import get_provider
 from app.market.base import MarketProvider
+from app.market.fx import currency_of
 from app.market.sources import source_label, track_sources
 from app.models import Account, Holding
 from app.portfolio import (
     PAPER_BROKER,
     BookMode,
     book_mode_of,
+    converted,
     held_value_history,
     holdings_in_book,
     is_paper,
@@ -81,12 +83,12 @@ async def add_holding(body: HoldingIn, user: str = Depends(current_user), db: Se
     fields = body.model_dump(exclude_none=True)
     if is_paper(acc):
         fields["avg_cost"] = (await provider.quote(body.symbol))["price"]
-    cost = body.quantity * fields["avg_cost"]
-    check = await check_for(db, user, provider, body.symbol, cost, book_mode_of(acc))
+    cost, currency = body.quantity * fields["avg_cost"], currency_of(body.symbol)
+    check = await check_for(db, user, provider, body.symbol, await converted(provider, cost, currency), book_mode_of(acc))
     if is_paper(acc) and check["verdict"] == "block":
         raise HTTPException(409, {"message": "Blocked by your risk rules. Use a buy plan or change your profile.", "check": check})
     try:
-        pay_for_paper_buy(acc, cost)
+        pay_for_paper_buy(acc, await converted(provider, cost, currency, acc.currency))
     except InsufficientPaperCashError as e:
         raise HTTPException(409, {"message": str(e), "check": check}) from e
     h = Holding(user_id=user, **fields)
@@ -115,7 +117,7 @@ async def delete_holding(holding_id: int, user: str = Depends(current_user), db:
     acc = await asyncio.to_thread(lambda: h.account)  # lazy relationship load is a query too
     if is_paper(acc):
         price = (await provider.quote(h.symbol))["price"]
-        acc.cash = round(acc.cash + h.quantity * price, 2)
+        acc.cash = round(acc.cash + await converted(provider, h.quantity * price, currency_of(h.symbol), acc.currency), 2)
     await asyncio.to_thread(db.delete, h)
     await asyncio.to_thread(db.commit)
 

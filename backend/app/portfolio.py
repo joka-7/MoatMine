@@ -17,7 +17,8 @@ from app.cache import ttl_cache
 from app.errors import InsufficientPaperCashError
 from app.jsontypes import JSONDict
 from app.market import describe_error
-from app.market.base import Candle, MarketProvider, Quote
+from app.market.base import Candle, FxRates, MarketProvider, Quote
+from app.market.fx import BASE_CURRENCY, convert, currency_of, usd_rate
 from app.models import Account, Holding
 
 logger = logging.getLogger(__name__)
@@ -35,7 +36,7 @@ def book_mode_of(account: Account) -> BookMode:
 
 
 def pay_for_paper_buy(account: Account, cost: float) -> None:
-    """Take a paper buy's cost out of the paper account's cash.
+    """Take a paper buy's cost, in the account's currency, out of the paper account's cash.
 
     Real accounts are left alone: they record trades that already happened at the broker, and the
     user keeps their cash figure in step with the broker statement.
@@ -70,37 +71,71 @@ async def quotes_for(provider: MarketProvider, symbols: set[str]) -> dict[str, Q
     return {s: q for s, q in zip(syms, results, strict=True) if not isinstance(q, BaseException)}
 
 
+async def fx_for(provider: MarketProvider, currencies: set[str]) -> FxRates | None:
+    """The rates needed to add up `currencies`, or None when they are all dollars.
+
+    Raises:
+        ExchangeRateError: rates are needed and not available.
+    """
+    return None if currencies <= {BASE_CURRENCY} else await provider.fx_rates()
+
+
+async def converted(provider: MarketProvider, amount: float, source: str, target: str = BASE_CURRENCY) -> float:
+    """`amount` of `source` in `target`, at the latest rate.
+
+    Raises:
+        ExchangeRateError: a rate is needed and not available.
+    """
+    if source == target:
+        return amount
+    return convert(amount, source, target, (await provider.fx_rates())["rates"])
+
+
 async def portfolio_snapshot(db: Session, user_id: str, provider: MarketProvider, mode: BookMode = "real") -> JSONDict:
     """Accounts, priced holdings and totals for one book (real money by default, or paper)."""
     # sync SQLAlchemy session: run the queries off the event loop
     accounts = await asyncio.to_thread(accounts_in_book, db, user_id, mode)
     holdings = await asyncio.to_thread(holdings_in_book, db, user_id, mode)
-    quotes = await quotes_for(provider, {h.symbol for h in holdings})
-    return build_snapshot(mode, accounts, holdings, quotes)
+    symbols = {h.symbol for h in holdings}
+    currencies = {a.currency for a in accounts} | {currency_of(s) for s in symbols}
+    quotes, fx = await asyncio.gather(quotes_for(provider, symbols), fx_for(provider, currencies))
+    return build_snapshot(mode, accounts, holdings, quotes, fx)
 
 
-def build_snapshot(mode: BookMode, accounts: Sequence[Account], holdings: Sequence[Holding], quotes: Mapping[str, Quote]) -> JSONDict:
-    """Price one book's holdings with the given quotes and total them.
+def build_snapshot(mode: BookMode, accounts: Sequence[Account], holdings: Sequence[Holding], quotes: Mapping[str, Quote],
+                   fx: FxRates | None = None) -> JSONDict:
+    """Price one book's holdings with the given quotes and total them in dollars.
+
+    A holding's price and average cost stay in its own currency; its value, cost and profit are in
+    dollars. Cost is converted at today's rate too, so profit is the stock's own move and leaves
+    out what the currency did since the purchase.
+
+    Raises:
+        ExchangeRateError: a currency in the book has no rate in `fx`.
 
     Pure: the app has a TypeScript twin in `web/src/lib/calc/`, and both are checked against
     `tests/vectors/calc.json`. Change the two together.
     """
+    known = fx["rates"] if fx else {}
+    rates = {c: usd_rate(c, known) for c in {a.currency for a in accounts} | {currency_of(h.symbol) for h in holdings}}
     rows: list[JSONDict] = []
     total_cost = total_value = day_change = 0.0
     for h in holdings:
         q = quotes.get(h.symbol)
         price = q["price"] if q else h.avg_cost
-        cost = h.quantity * h.avg_cost
-        value = h.quantity * price
+        currency = currency_of(h.symbol)
+        cost = h.quantity * h.avg_cost * rates[currency]
+        value = h.quantity * price * rates[currency]
         total_cost += cost
         total_value += value
         if q:
-            day_change += h.quantity * q["change"]
+            day_change += h.quantity * q["change"] * rates[currency]
         rows.append(
             {
                 "id": h.id,
                 "account_id": h.account_id,
                 "symbol": h.symbol,
+                "currency": currency,
                 "quantity": h.quantity,
                 "avg_cost": h.avg_cost,
                 "price": price,
@@ -114,12 +149,15 @@ def build_snapshot(mode: BookMode, accounts: Sequence[Account], holdings: Sequen
             }
         )
 
-    cash = sum(a.cash for a in accounts)
+    cash = sum(a.cash * rates[a.currency] for a in accounts)
     for r in rows:
         r["weight_pct"] = round(r["value"] / total_value * 100, 2) if total_value else 0.0
 
     return {
         "mode": mode,
+        "currency": BASE_CURRENCY,
+        # the rates behind these totals; null when everything is already in dollars
+        "fx": {"as_of": fx["as_of"], "source": fx["source"], "rates": {c: r for c, r in rates.items() if c != BASE_CURRENCY}} if fx else None,
         "accounts": [
             {"id": a.id, "name": a.name, "broker": a.broker, "currency": a.currency, "cash": a.cash} for a in accounts
         ],
@@ -174,10 +212,16 @@ cached_daily_candles: CandleFetch = ttl_cache(24 * 3600)(daily_candles)
 
 async def held_value_history(provider: MarketProvider, holdings: list[Holding], days: int, now: int,
                              fetch: CandleFetch = daily_candles) -> list[JSONDict]:
-    """Daily value over the last `days` of the given holdings at today's quantities."""
+    """Daily value in dollars over the last `days` of the given holdings, at today's quantities and exchange rate.
+
+    Raises:
+        ExchangeRateError: a holding needs a rate and there is none.
+    """
     syms = sorted({h.symbol for h in holdings})
     series = await asyncio.gather(*(fetch(provider, s, now - days * 86400, now) for s in syms))
+    fx = await fx_for(provider, {currency_of(s) for s in syms})
+    rates = fx["rates"] if fx else {}
     qty: dict[str, float] = {}
     for h in holdings:
-        qty[h.symbol] = qty.get(h.symbol, 0) + h.quantity
+        qty[h.symbol] = qty.get(h.symbol, 0) + h.quantity * usd_rate(currency_of(h.symbol), rates)
     return held_value_by_day(dict(zip(syms, series, strict=True)), qty)

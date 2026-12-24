@@ -16,6 +16,7 @@ import { getPortfolio, LOCAL_BOOK } from "@/lib/data/portfolio";
 import { getProfile } from "@/lib/data/riskProfile";
 import { addWatch } from "@/lib/data/watchlist";
 import { averageCost } from "@/lib/decision";
+import { currencyOf } from "@/lib/calc/currency";
 import { compactMoney, ltr, money, pct, tone } from "@/lib/format";
 import { webUrl } from "@/lib/safeUrl";
 import { useI18n, type MessageKey } from "@/lib/i18n";
@@ -82,12 +83,12 @@ function Stock() {
         <div>
           <h1><span className="sym">{symbol}</span> <bdi className="sub" style={{ fontWeight: 400 }}>{prof?.name}</bdi></h1>
           <div className="sub" style={{ fontSize: 12 }}>
-            {[prof?.exchange, prof?.industry && ts(prof.industry), prof?.market_cap ? t("stock.mktCap", { cap: compactMoney(prof.market_cap * 1e6) }) : null].filter(Boolean).join(" · ")}
+            {[prof?.exchange, prof?.industry && ts(prof.industry), prof?.market_cap ? t("stock.mktCap", { cap: compactMoney(prof.market_cap * 1e6, currencyOf(symbol)) }) : null].filter(Boolean).join(" · ")}
           </div>
         </div>
         <div className="stock-price">
           <div style={{ textAlign: "end" }}>
-            <div className="num" style={{ fontSize: 22, fontWeight: 600 }}>{money(q?.price)}</div>
+            <div className="num" style={{ fontSize: 22, fontWeight: 600 }}>{money(q?.price, currencyOf(symbol))}</div>
             <div className={`num ${tone(q?.change)}`}>{q ? ltr(`${q.change > 0 ? "+" : ""}${q.change.toFixed(2)} (${pct(q.change_pct)})`) : ""}</div>
           </div>
           <button className="btn" onClick={watch}>{t("stock.watch")}</button>

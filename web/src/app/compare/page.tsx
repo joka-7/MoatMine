@@ -52,7 +52,7 @@ function Comparison({ symbols, onRemove }: { symbols: readonly string[]; onRemov
               return (
                 <tr key={label}>
                   <th scope="row">{t(label)}</th>
-                  {symbols.map((s, i) => <td key={s} className={`n ${best.has(i) ? "best" : ""}`}>{data ? show(values[i]) : "…"}</td>)}
+                  {symbols.map((s, i) => <td key={s} className={`n ${best.has(i) ? "best" : ""}`}>{data ? show(values[i], s) : "…"}</td>)}
                 </tr>
               );
             })}

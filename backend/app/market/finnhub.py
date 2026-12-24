@@ -16,7 +16,8 @@ import httpx
 
 from app.errors import MarketDataError
 from app.jsontypes import JSONDict
-from app.market.base import Candle, NewsItem, Quote
+from app.market.base import Candle, FxRates, NewsItem, Quote
+from app.market.fx import EcbRates
 from app.market.mock import MockProvider
 from app.market.retry import Sleep, get_with_retry
 from app.market.sources import MOCK_FALLBACK, note_source
@@ -54,10 +55,15 @@ class FinnhubProvider:
         # the key goes in a header, not the URL, so it can't leak through logged URLs or error messages
         self._client = httpx.AsyncClient(base_url=BASE, timeout=10, headers={"X-Finnhub-Token": api_key}, transport=transport)
         self._fallback = MockProvider()
+        self._ecb = EcbRates(transport, sleep)
 
     async def _get(self, path: str, **params: str | int) -> Any:  # raw JSON, mapped by each caller
         r = await get_with_retry(self._client, path, dict(params), self._sleep)
         return r.json()
+
+    async def fx_rates(self) -> FxRates:
+        """The European Central Bank's rates; Finnhub's own are not in the free plan."""
+        return await self._ecb.latest()
 
     async def quote(self, symbol: str) -> Quote:
         d = await self._get("/quote", symbol=symbol)

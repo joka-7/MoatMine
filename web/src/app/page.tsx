@@ -8,7 +8,7 @@ import BookToggle, { PaperNotice } from "@/components/BookToggle";
 import { HoldingsBlock, StatsBlock, TargetsBlock } from "@/components/DashboardBlocks";
 import DashboardCustomiser from "@/components/DashboardCustomiser";
 import MarketStrip from "@/components/MarketStrip";
-import MixedCurrencyNotice from "@/components/MixedCurrencyNotice";
+import CurrencyNote from "@/components/CurrencyNote";
 import NewsFeed from "@/components/NewsFeed";
 import ValueChart from "@/components/ValueChart";
 import { Evaluation, Portfolio, RiskProfile } from "@/lib/api";
@@ -83,7 +83,7 @@ export default function Dashboard() {
         </div>
       )}
       {mode === "paper" && <PaperNotice />}
-      <MixedCurrencyNotice portfolio={p} />
+      <CurrencyNote portfolio={p} />
       {!!p?.totals.unpriced.length && (
         <div className="err" style={{ marginBottom: 16 }}>{t("dashboard.unpriced", { symbols: p.totals.unpriced.join(", ") })}</div>
       )}

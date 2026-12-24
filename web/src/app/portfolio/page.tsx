@@ -3,10 +3,11 @@
 import Link from "next/link";
 import { Fragment, useState } from "react";
 import BookToggle from "@/components/BookToggle";
-import MixedCurrencyNotice from "@/components/MixedCurrencyNotice";
+import CurrencyNote from "@/components/CurrencyNote";
 import SymbolSearch from "@/components/SymbolSearch";
 import { CheckView } from "@/components/SafetyBits";
 import { Account, CheckResult, HoldingRow, Portfolio } from "@/lib/api";
+import { BASE_CURRENCY, CURRENCIES, currencyOf } from "@/lib/calc/currency";
 import { addAccount, addHolding, getPortfolio, listAccounts, LOCAL_BOOK, removeAccount, removeHolding, updateCash, updateHolding, type HoldingChange } from "@/lib/data/portfolio";
 import { date, money, pct, tone } from "@/lib/format";
 import { useI18n, type I18n } from "@/lib/i18n";
@@ -24,7 +25,7 @@ function HoldingEditor({ holding, onSave, onCancel }: { holding: HoldingRow; onS
   return (
     <form className="row" aria-label={t("edit.holdingTitle", { symbol: holding.symbol })} onSubmit={(e) => { e.preventDefault(); onSave({ quantity: +quantity, avg_cost: +cost }); }}>
       <label className="f">{t("dashboard.portfolio.quantity")}<input required autoFocus type="number" step="any" min="0" value={quantity} onChange={(e) => setQuantity(e.target.value)} /></label>
-      <label className="f">{t("dashboard.portfolio.avgCost")}<input required type="number" step="any" min="0" value={cost} onChange={(e) => setCost(e.target.value)} /></label>
+      <label className="f">{t("currency.costIn", { currency: holding.currency })}<input required type="number" step="any" min="0" value={cost} onChange={(e) => setCost(e.target.value)} /></label>
       <button className="btn primary">{t("common.save")}</button>
       <button type="button" className="btn ghost" onClick={onCancel}>{t("common.cancel")}</button>
     </form>
@@ -54,7 +55,7 @@ export default function PortfolioPage() {
   const [lastCheck, setLastCheck] = useState<CheckResult | null>(null);
   const [editing, setEditing] = useState<HoldingRow["id"] | null>(null);
   const [editingCash, setEditingCash] = useState<Account["id"] | null>(null);
-  const [acc, setAcc] = useState({ name: "", broker: "manual", currency: "USD", cash: "" });
+  const [acc, setAcc] = useState({ name: "", broker: "manual", currency: BASE_CURRENCY as string, cash: "" });
   const [h, setH] = useState({ account_id: "", symbol: "", quantity: "", avg_cost: "", opened_at: "" });
 
   const run = async (fn: () => Promise<unknown>) => {
@@ -68,7 +69,7 @@ export default function PortfolioPage() {
     <>
       <div className="topbar"><h1>{t("dashboard.portfolio.title")}</h1></div>
       {(err || error) && <div className="err" style={{ marginBottom: 16 }}>{err || error}</div>}
-      <MixedCurrencyNotice portfolio={p} />
+      <CurrencyNote portfolio={p} />
 
       <div className="card" style={{ marginBottom: 16 }}>
         <div className="row" style={{ justifyContent: "space-between", marginBottom: 8 }}>
@@ -90,8 +91,8 @@ export default function PortfolioPage() {
                       <td><Link className="sym" href={`/stock?s=${encodeURIComponent(r.symbol)}`}>{r.symbol}</Link></td>
                       <td className="sub" data-label={t("dashboard.portfolio.account")}>{account?.name}</td>
                       <td className="n" data-label={t("dashboard.portfolio.qty")}>{r.quantity}</td>
-                      <td className="n wide" data-label={t("dashboard.portfolio.avgCost")}>{money(r.avg_cost)}</td>
-                      <td className="n" data-label={t("common.price")}>{money(r.price)}</td>
+                      <td className="n wide" data-label={t("dashboard.portfolio.avgCost")}>{money(r.avg_cost, r.currency)}</td>
+                      <td className="n" data-label={t("common.price")}>{money(r.price, r.currency)}</td>
                       <td className="n" data-label={t("common.value")}>{money(r.value)}</td>
                       <td className={`n wide ${tone(r.pnl)}`} data-label={t("common.pnl")}>{money(r.pnl)} <span className="sub">{pct(r.pnl_pct)}</span></td>
                       <td className="sub wide" data-label={t("dashboard.portfolio.opened")}>{date(r.opened_at, lang)}</td>
@@ -144,6 +145,11 @@ export default function PortfolioPage() {
                 {!local && <option value="paper">{t("dashboard.portfolio.typePaper")}</option>}
               </select>
             </label>
+            <label className="f">{t("currency.label")}
+              <select value={acc.currency} onChange={(e) => setAcc({ ...acc, currency: e.target.value })}>
+                {CURRENCIES.map((c) => <option key={c} value={c}>{c}</option>)}
+              </select>
+            </label>
             <label className="f">{t("common.cash")}<input type="number" step="any" value={acc.cash} onChange={(e) => setAcc({ ...acc, cash: e.target.value })} /></label>
             <button className="btn primary">{t("dashboard.portfolio.addAccount")}</button>
           </form>
@@ -174,7 +180,7 @@ export default function PortfolioPage() {
             </div>
             <div className="row">
               <label className="f">{t("dashboard.portfolio.quantity")}<input required type="number" step="any" min="0" value={h.quantity} onChange={(e) => setH({ ...h, quantity: e.target.value })} /></label>
-              <label className="f">{t("dashboard.portfolio.avgCost")}<input required type="number" step="any" min="0" value={h.avg_cost} onChange={(e) => setH({ ...h, avg_cost: e.target.value })} /></label>
+              <label className="f">{t("currency.costIn", { currency: currencyOf(h.symbol) })}<input required type="number" step="any" min="0" value={h.avg_cost} onChange={(e) => setH({ ...h, avg_cost: e.target.value })} /></label>
               <label className="f">{t("dashboard.portfolio.opened")}<input type="date" value={h.opened_at} onChange={(e) => setH({ ...h, opened_at: e.target.value })} /></label>
             </div>
             <button className="btn primary" disabled={!h.symbol || !h.account_id}>{t("dashboard.portfolio.addHolding")}</button>

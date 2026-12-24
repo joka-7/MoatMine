@@ -3,6 +3,8 @@ from typing import Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from app.market.fx import BASE_CURRENCY, CURRENCIES
+
 
 class _Sym(BaseModel):
     @field_validator("symbol", check_fields=False)
@@ -11,10 +13,10 @@ class _Sym(BaseModel):
         return v.strip().upper() if v else v
 
 
-class AccountIn(BaseModel):
+class _Account(BaseModel):
     name: str = Field(min_length=1, max_length=120)
     broker: str = Field("manual", max_length=60)  # "paper" makes it a practice account (a separate book)
-    currency: str = Field("USD", max_length=3)
+    currency: str = Field(BASE_CURRENCY, max_length=3)
     cash: float = 0.0
 
     @field_validator("broker")
@@ -24,7 +26,17 @@ class AccountIn(BaseModel):
         return v.strip().lower() or "manual"
 
 
-class AccountOut(AccountIn):
+class AccountIn(_Account):
+    @field_validator("currency")
+    @classmethod
+    def _supported_currency(cls, v: str) -> str:
+        code = v.strip().upper()
+        if code not in CURRENCIES:
+            raise ValueError(f"currency must be one of {', '.join(CURRENCIES)}")
+        return code
+
+
+class AccountOut(_Account):
     model_config = ConfigDict(from_attributes=True)
     id: int
 
@@ -134,6 +146,12 @@ class ChatIn(BaseModel):
 
 Verdict = Literal["pass", "warn", "block"]
 Grade = Literal["A", "B", "C", "D", "F"]
+
+
+class FxOut(BaseModel):
+    as_of: str
+    source: str
+    rates: dict[str, float]
 
 
 class QuoteOut(BaseModel):

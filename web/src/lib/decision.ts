@@ -1,6 +1,7 @@
 import type { Analysts, Portfolio, Ratios, RiskProfile, SafetyReport, Valuation } from "./api";
 import type { MessageKey } from "./i18n";
 import type { Vars } from "./i18n/translate";
+import { currencyOf } from "./calc/currency";
 import { money, pct, share } from "./format";
 
 /**
@@ -48,13 +49,14 @@ function flagsPoint({ safety }: DecisionInputs): DecisionPoint | null {
   return { id: "flags", tone: serious ? "bad" : "watch", text: "decide.flags", vars: { n: safety.flags.length }, tab: "safety" };
 }
 
-function valuePoint({ valuation }: DecisionInputs): DecisionPoint | null {
+function valuePoint({ symbol, valuation }: DecisionInputs): DecisionPoint | null {
   const { fair_value: fair, upside_pct: gap } = valuation?.summary ?? {};
   if (fair == null || gap == null) return null;
-  const vars = { fair: money(fair), gap: share(Math.abs(gap), 0) };
+  const worth = money(fair, currencyOf(symbol));
+  const vars = { fair: worth, gap: share(Math.abs(gap), 0) };
   if (gap >= FAIR_BAND_PCT) return { id: "value", tone: "good", text: "decide.value.below", vars, tab: "valuation" };
   if (gap <= -FAIR_BAND_PCT) return { id: "value", tone: "bad", text: "decide.value.above", vars, tab: "valuation" };
-  return { id: "value", tone: "watch", text: "decide.value.near", vars: { fair: money(fair) }, tab: "valuation" };
+  return { id: "value", tone: "watch", text: "decide.value.near", vars: { fair: worth }, tab: "valuation" };
 }
 
 function analystsPoint({ analysts }: DecisionInputs): DecisionPoint | null {
@@ -65,11 +67,11 @@ function analystsPoint({ analysts }: DecisionInputs): DecisionPoint | null {
   return { id: "analysts", tone: buy >= MOSTLY_BUY_PCT ? "good" : buy <= FEW_BUY_PCT ? "bad" : "watch", text: "decide.analysts", vars: { buy, total }, tab: "analysts" };
 }
 
-function trendPoint({ ratios, price }: DecisionInputs): DecisionPoint | null {
+function trendPoint({ symbol, ratios, price }: DecisionInputs): DecisionPoint | null {
   const average = ratios?.price["sma200"];
   if (price == null || !average) return null;
   const above = price >= average;
-  return { id: "trend", tone: above ? "good" : "watch", text: above ? "decide.trend.above" : "decide.trend.below", vars: { average: money(average) }, tab: "overview" };
+  return { id: "trend", tone: above ? "good" : "watch", text: above ? "decide.trend.above" : "decide.trend.below", vars: { average: money(average, currencyOf(symbol)) }, tab: "overview" };
 }
 
 function positionPoint({ symbol, portfolio, profile }: DecisionInputs): DecisionPoint | null {
@@ -89,9 +91,9 @@ export function decisionPoints(inputs: DecisionInputs): DecisionPoint[] {
     .filter((p): p is DecisionPoint => p !== null);
 }
 
-/** What the user paid per share across all their positions in `symbol`; null when they hold none. */
+/** What the user paid per share, in the stock's own currency, across all their positions in `symbol`; null when they hold none. */
 export function averageCost(portfolio: Portfolio | null, symbol: string): number | null {
   const held = portfolio?.holdings.filter((h) => h.symbol === symbol) ?? [];
   const quantity = held.reduce((sum, h) => sum + h.quantity, 0);
-  return quantity ? held.reduce((sum, h) => sum + h.cost, 0) / quantity : null;
+  return quantity ? held.reduce((sum, h) => sum + h.quantity * h.avg_cost, 0) / quantity : null;
 }

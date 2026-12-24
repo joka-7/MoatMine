@@ -22,7 +22,7 @@ from sqlalchemy.orm import Session
 from app.clock import utc_now
 from app.config import get_settings
 from app.db import SessionLocal
-from app.errors import MarketDataError
+from app.errors import ExchangeRateError, MarketDataError
 from app.log_config import configure_logging
 from app.market import describe_error, get_provider
 from app.market.base import MarketProvider
@@ -97,15 +97,10 @@ async def run_once(stop: asyncio.Event | None = None) -> int:
 
 async def _alerts_for_user(db: Session, user: str, provider: MarketProvider, profiled: bool) -> int:
     created = 0
-    if profiled:
-        created += await _risk_rule_alerts(db, user, provider)
-    targets = await asyncio.to_thread(lambda: db.scalars(select(Target).where(Target.user_id == user)).all())
-    if targets:
-        snap = await portfolio_snapshot(db, user, provider, "real")
-        risks = await risk_by_symbol(provider, {h["symbol"] for h in snap["holdings"]})
-        for t in targets:
-            for key, msg in breach_messages(evaluate(t, snap, risks, utc_now())):
-                created += await asyncio.to_thread(_emit, db, user, "target", t.id, t.symbol, key, msg)
+    try:
+        created += await _book_alerts(db, user, provider, profiled)
+    except ExchangeRateError as e:  # the watchlist needs no conversion, so its alerts still go out
+        logger.warning("portfolio alerts skipped: no exchange rates", extra={"user_id": user, **describe_error(e)})
 
     watch = await asyncio.to_thread(lambda: db.scalars(
         select(WatchItem).where(
@@ -121,6 +116,21 @@ async def _alerts_for_user(db: Session, user: str, provider: MarketProvider, pro
             created += await asyncio.to_thread(_emit, db, user, "watch", w.id, w.symbol, f"watch:{w.id}:above", f"{w.symbol} at {q['price']} ≥ {w.alert_above}")
         if w.alert_below is not None and q["price"] <= w.alert_below:
             created += await asyncio.to_thread(_emit, db, user, "watch", w.id, w.symbol, f"watch:{w.id}:below", f"{w.symbol} at {q['price']} ≤ {w.alert_below}")
+    return created
+
+
+async def _book_alerts(db: Session, user: str, provider: MarketProvider, profiled: bool) -> int:
+    """Alerts that need the real-money book's totals: risk rules and targets."""
+    created = 0
+    if profiled:
+        created += await _risk_rule_alerts(db, user, provider)
+    targets = await asyncio.to_thread(lambda: db.scalars(select(Target).where(Target.user_id == user)).all())
+    if targets:
+        snap = await portfolio_snapshot(db, user, provider, "real")
+        risks = await risk_by_symbol(provider, {h["symbol"] for h in snap["holdings"]})
+        for t in targets:
+            for key, msg in breach_messages(evaluate(t, snap, risks, utc_now())):
+                created += await asyncio.to_thread(_emit, db, user, "target", t.id, t.symbol, key, msg)
     return created
 
 

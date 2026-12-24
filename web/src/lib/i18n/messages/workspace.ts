@@ -34,7 +34,10 @@ export const en = {
   "market.small": "US small caps",
   "market.israel": "Israel",
   "market.gold": "Gold",
-  "currency.mixed": "Your Tel Aviv stocks are priced in shekels but added to these totals as if they were dollars, so the totals are wrong for now.",
+  "currency.converted": "Totals are in US dollars, converted at {rates} (European Central Bank, {date}). Profit is each stock's own move and leaves out changes in the exchange rate.",
+  "currency.convertedSample": "Totals are in US dollars, converted at made-up sample rates: {rates}.",
+  "currency.label": "Currency",
+  "currency.costIn": "Avg cost ({currency})",
 
   "news.pageTitle": "News",
   "news.pageIntro": "Everything written about the stocks you hold or follow.",
@@ -145,7 +148,10 @@ export const he: { readonly [K in keyof typeof en]: string } = {
   "market.small": "חברות קטנות בארה״ב",
   "market.israel": "ישראל",
   "market.gold": "זהב",
-  "currency.mixed": "המניות שלכם מתל אביב מתומחרות בשקלים אבל נספרות בסכומים האלה כאילו היו דולרים, ולכן הסכומים שגויים בינתיים.",
+  "currency.converted": "הסכומים בדולרים, לפי {rates} (הבנק המרכזי האירופי, {date}). הרווח הוא השינוי של המניה עצמה, בלי שינויים בשער המטבע.",
+  "currency.convertedSample": "הסכומים בדולרים, לפי שערים לדוגמה שאינם אמיתיים: {rates}.",
+  "currency.label": "מטבע",
+  "currency.costIn": "מחיר קנייה ממוצע ({currency})",
 
   "news.pageTitle": "חדשות",
   "news.pageIntro": "כל מה שנכתב על המניות שאתם מחזיקים או עוקבים אחריהן.",

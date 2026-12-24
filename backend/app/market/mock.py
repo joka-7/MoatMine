@@ -4,9 +4,10 @@ import hashlib
 import math
 import random
 import time
+from datetime import UTC, datetime
 
 from app.jsontypes import JSONDict
-from app.market.base import RESOLUTION_SECONDS, Candle, NewsItem, Quote
+from app.market.base import RESOLUTION_SECONDS, Candle, FxRates, NewsItem, Quote
 
 _KNOWN = {
     "AAPL": ("Apple Inc.", "Technology", 190.0),
@@ -123,6 +124,10 @@ class MockProvider:
             "logo": "",
             "market_cap": round(_base(symbol) * 5e9 / 1e6, 0),  # millions
         }
+
+    async def fx_rates(self) -> FxRates:
+        """Made-up rates, fixed so totals stay the same between runs."""
+        return {"as_of": datetime.now(UTC).date().isoformat(), "source": "mock", "rates": {"USD": 1.0, "ILS": 0.27, "EUR": 1.1, "GBP": 1.27}}
 
     async def search(self, query: str) -> list[JSONDict]:
         q = query.upper()

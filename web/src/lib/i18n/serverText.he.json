@@ -215,9 +215,15 @@
   "Denmark": "דנמרק",
   "Japan": "יפן",
   "China": "סין",
-  "Israel": "ישראל"
+  "Israel": "ישראל",
+  "The exchange rates could not be read.": "לא הצלחנו לקרוא את שערי המטבע.",
+  "The exchange rates are not available right now. Try again in a few minutes.": "שערי המטבע לא זמינים כרגע. נסו שוב בעוד כמה דקות."
  },
  "patterns": [
+  {
+   "en": "No exchange rate for {} right now, so amounts can't be added up.",
+   "he": "אין כרגע שער חליפין ל-{1}, ולכן אי אפשר לסכם את הסכומים."
+  },
   {
    "en": "Penny stock (price under ${n})",
    "he": "מניית פֶּני (מחיר מתחת ל-${1})"

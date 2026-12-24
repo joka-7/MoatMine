@@ -148,6 +148,28 @@ test("a position and the account's cash can be corrected in place, and removing 
   await expect(row).toHaveCount(0);
 });
 
+test("a Tel Aviv position shows its price in shekels and is totalled in dollars", async ({ page }) => {
+  await skipIntro(page);
+  await page.goto("/portfolio/");
+  await page.getByPlaceholder("e.g. IBKR").fill("Bank");
+  await page.getByLabel("Currency").selectOption("ILS");
+  await page.getByLabel("Cash", { exact: true }).fill("1000");
+  await button(page, "Add account").click();
+  await expect(page.getByRole("button", { name: "Edit cash: Bank" })).toContainText("₪1,000.00");
+
+  const form = page.locator("form").filter({ has: page.getByLabel("Opened") });
+  await form.getByLabel("Account").selectOption({ label: "Bank" });
+  await pickSymbol(form.locator(".search"), "TEVA.TA");
+  await form.getByLabel("Quantity").fill("10");
+  await form.getByLabel("Avg cost (ILS)").fill("50");
+  await form.getByRole("button").click();
+
+  const row = page.getByRole("row").filter({ has: page.getByRole("link", { name: "TEVA.TA" }) });
+  await expect(row).toContainText("₪50.00");
+  await expect(row).toContainText("$");
+  await expect(page.getByRole("note").filter({ hasText: "sample rates" })).toContainText("$0.27");
+});
+
 test("watching a stock puts it in the news page, and its alerts can be changed", async ({ page }) => {
   await skipIntro(page);
   await page.goto("/watchlist/");

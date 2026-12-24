@@ -49,6 +49,25 @@ describe("addAccount", () => {
 });
 
 describe("addHolding and getPortfolio", () => {
+  it("adds shekel positions and cash up in dollars, and fails rather than guess when rates are missing", async () => {
+    setLocalMode(true);
+    await store.put("accounts", { id: "a", name: "Bank", broker: "manual", currency: "ILS", cash: 1000, createdAt: "2026-01-01T00:00:00Z" });
+    await store.put("holdings", { id: "h", accountId: "a", symbol: "TEVA.TA", quantity: 100, avgCost: 50, openedAt: "2026-01-01T00:00:00Z" });
+    const quotes = quoteFor({ "TEVA.TA": 60 });
+    mockedApi.mockImplementation(async (path: string) => (path === "/fx" ? { as_of: "2026-01-02", source: "ecb", rates: { ILS: 0.25 } } : quotes(path)));
+    expect(await getPortfolio("real", true)).toMatchObject({ holdings: [{ price: 60, value: 1500 }], totals: { cash: 250, net_worth: 1750 } });
+
+    mockedApi.mockImplementation(quotes); // no answer for /fx
+    await expect(getPortfolio("real", true)).rejects.toThrow("no price");
+  });
+
+  it("does not ask for rates when everything is in dollars", async () => {
+    setLocalMode(true);
+    await addAccount(account);
+    await getPortfolio("real", true);
+    expect(mockedApi).not.toHaveBeenCalled();
+  });
+
   it("values local positions with quotes fetched by symbol, listing a symbol without a price as unpriced", async () => {
     setLocalMode(true);
     await addAccount(account);

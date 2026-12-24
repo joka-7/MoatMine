@@ -10,7 +10,7 @@ from app.cache import ttl_cache
 from app.config import get_settings
 from app.jsontypes import JSONDict
 from app.market.bars import EOD_RESOLUTIONS, regroup
-from app.market.base import FUNDAMENTAL_KEYS, Candle, MarketProvider, NewsItem, Quote
+from app.market.base import FUNDAMENTAL_KEYS, Candle, FxRates, MarketProvider, NewsItem, Quote
 from app.market.yahoo import YahooError, is_tase
 
 if TYPE_CHECKING:
@@ -25,6 +25,7 @@ _FAILURES = (YahooError, httpx.HTTPError, KeyError, IndexError, TypeError, Value
 # open pages refresh themselves; these keep that within Finnhub's free 60 calls a minute
 QUOTE_SECONDS = 30
 NEWS_SECONDS = 600
+FX_SECONDS = 6 * 3600  # published once a day
 
 
 def describe_error(e: BaseException) -> dict[str, object]:
@@ -51,6 +52,11 @@ async def _quote(provider: "RoutedProvider", symbol: str) -> Quote:
 @ttl_cache(NEWS_SECONDS)
 async def _news(provider: "RoutedProvider", symbol: str, days: int) -> list[NewsItem]:
     return await provider.primary.news(symbol, days)
+
+
+@ttl_cache(FX_SECONDS)
+async def _fx_rates(provider: "RoutedProvider") -> FxRates:
+    return await provider.primary.fx_rates()
 
 
 @ttl_cache(3600)
@@ -115,6 +121,9 @@ class RoutedProvider:
     async def news(self, symbol: str, days: int = 14) -> list[NewsItem]:
         """Headlines from the last `days` days, at most `NEWS_SECONDS` old."""
         return [item.copy() for item in await _news(self, symbol, days)]
+
+    async def fx_rates(self) -> FxRates:
+        return await _fx_rates(self)
 
     async def profile(self, symbol: str) -> JSONDict:
         yahoo = self._yahoo_for(symbol)

@@ -44,6 +44,14 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe("createPlan", () => {
+  it("checks a shekel buy at its dollar size", async () => {
+    mockedApi.mockImplementation(async (path: string) => (path === "/fx" ? { as_of: "2026-03-01", source: "ecb", rates: { ILS: 0.25 } } : { price: 100 }));
+    mockedCheck.mockResolvedValue(verdictOf("pass"));
+    const made = await createPlan({ account_id: await accountId(), symbol: "TEVA.TA", quantity: 10, note: "" });
+    expect(mockedCheck).toHaveBeenCalledWith("TEVA.TA", 250, expect.anything());
+    expect(made).toMatchObject({ price: 100, amount: 1000 }); // the plan itself stays in shekels
+  });
+
   it("posts to the server when local mode is off", async () => {
     setLocalMode(false);
     await createPlan({ account_id: 1, symbol: "AAA", quantity: 1, note: "" });

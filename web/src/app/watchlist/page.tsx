@@ -6,6 +6,7 @@ import StockScreener from "@/components/StockScreener";
 import SymbolSearch from "@/components/SymbolSearch";
 import { WatchRow } from "@/lib/api";
 import { addWatch, listWatch, removeWatch, updateWatch, type WatchInput } from "@/lib/data/watchlist";
+import { currencyOf } from "@/lib/calc/currency";
 import { money, pct, tone } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
 import { useLoader } from "@/lib/useLoader";
@@ -58,7 +59,7 @@ export default function WatchlistPage() {
                   <Fragment key={w.id}>
                     <tr>
                       <td><Link className="sym" href={`/stock?s=${encodeURIComponent(w.symbol)}`}>{w.symbol}</Link> {hit && <span className="chip above_max">{t("dashboard.watch.triggered")}</span>}</td>
-                      <td className="n" data-label={t("common.price")}>{money(w.quote?.price)}</td>
+                      <td className="n" data-label={t("common.price")}>{money(w.quote?.price, currencyOf(w.symbol))}</td>
                       <td className={`n ${tone(w.quote?.change_pct)}`} data-label={t("common.day")}>{pct(w.quote?.change_pct)}</td>
                       <td className="n" data-label={t("dashboard.watch.above")}>{w.alert_above ?? "—"}</td>
                       <td className="n" data-label={t("dashboard.watch.below")}>{w.alert_below ?? "—"}</td>

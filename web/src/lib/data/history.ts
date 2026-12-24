@@ -1,5 +1,6 @@
 import { apiWithHeaders, Candle } from "../api";
 import { heldValueByDay } from "../calc/portfolio";
+import { usdRate } from "../calc/currency";
 import type { BookMode } from "../calc/types";
 import { isSampleData } from "../dataSource";
 import { getPortfolio, LOCAL_BOOK } from "./portfolio";
@@ -13,7 +14,7 @@ export interface ValueHistory {
 }
 
 /**
- * Daily value of the book's current holdings (quantities held constant) over the last `days`:
+ * Daily value in dollars of the book's current holdings (quantities and exchange rate held constant) over the last `days`:
  * from the server, or on this device from the on-device holdings and daily bars fetched by symbol.
  * A sample-price series labels the whole line as sample data.
  *
@@ -26,7 +27,7 @@ export async function portfolioHistory(days: number, mode: BookMode, local: bool
   }
   const snapshot = await getPortfolio(LOCAL_BOOK, true);
   const qty: Record<string, number> = {};
-  for (const h of snapshot.holdings) qty[h.symbol] = (qty[h.symbol] ?? 0) + h.quantity;
+  for (const h of snapshot.holdings) qty[h.symbol] = (qty[h.symbol] ?? 0) + h.quantity * usdRate(h.currency, snapshot.fx?.rates ?? {});
   const symbols = Object.keys(qty).sort();
   if (!symbols.length) return { points: [], source: "" };
   const end = Math.floor(Date.now() / 1000);

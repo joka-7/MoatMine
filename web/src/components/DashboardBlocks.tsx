@@ -44,7 +44,7 @@ export function HoldingsBlock({ portfolio: p }: { portfolio: Portfolio | null })
               {p?.holdings.map((h) => (
                 <tr key={h.id}>
                   <td><Link href={`/stock?s=${encodeURIComponent(h.symbol)}`} className="sym">{h.symbol}</Link></td>
-                  <td className="n" data-label={t("common.price")}>{money(h.price)}</td>
+                  <td className="n" data-label={t("common.price")}>{money(h.price, h.currency)}</td>
                   <td className={`n ${tone(h.day_change_pct)}`} data-label={t("common.day")}>{pct(h.day_change_pct)}</td>
                   <td className="n" data-label={t("common.value")}>{money(h.value)}</td>
                   <td className={`n wide ${tone(h.pnl)}`} data-label={t("common.pnl")}>{money(h.pnl)} <span className="sub">{pct(h.pnl_pct)}</span></td>

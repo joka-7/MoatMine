@@ -1,5 +1,6 @@
 import type { Quote, Ratios, SafetyReport, Valuation } from "./api";
 import type { MessageKey } from "./i18n";
+import { currencyOf } from "./calc/currency";
 import { money, num, pct, share } from "./format";
 
 /** Four columns still fit a laptop, and four stocks stay inside the free data plan's rate limit. */
@@ -16,13 +17,13 @@ export interface StockFacts {
 interface Row {
   readonly label: MessageKey;
   readonly value: (f: StockFacts) => number | null | undefined;
-  readonly show: (n: number | null | undefined) => string;
+  readonly show: (n: number | null | undefined, symbol: string) => string;
   /** Which way is better for a cautious investor; absent where neither is. */
   readonly better?: "high" | "low";
 }
 
 export const ROWS: readonly Row[] = [
-  { label: "common.price", value: (f) => f.quote?.price, show: (n) => money(n) },
+  { label: "common.price", value: (f) => f.quote?.price, show: (n, symbol) => money(n, currencyOf(symbol)) },
   { label: "common.day", value: (f) => f.quote?.change_pct, show: (n) => pct(n) },
   { label: "compare.safety", value: (f) => f.safety?.score, show: (n) => num(n, 0), better: "high" },
   { label: "compare.upside", value: (f) => f.valuation?.summary.upside_pct, show: (n) => pct(n), better: "high" },
