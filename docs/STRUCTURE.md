@@ -92,7 +92,7 @@ MoatMine/
 │   │   │   ├── settings_store.py                 # Per-user AI settings in ModelDispatcher's AgentConfig shape, Fernet-encrypted…
 │   │   │   └── tools.py                          # Tools the in-app agent can call
 │   │   ├── market/                               # Market-data providers (mock, Finnhub, Yahoo) behind one protocol
-│   │   │   ├── __init__.py                       # RoutedProvider (primary provider filled in by Yahoo) and the get_provider()…
+│   │   │   ├── __init__.py                       # RoutedProvider (primary provider filled in by Yahoo, quotes and news briefly…
 │   │   │   ├── bars.py                           # Rolling daily bars up to weeks and months, for sources that only have…
 │   │   │   ├── base.py                           # MarketProvider protocol and the Quote/Candle/NewsItem shapes every provider…
 │   │   │   ├── finnhub.py                        # Finnhub provider. Free tier covers quote, news, metrics, profile, search.
@@ -172,6 +172,7 @@ MoatMine/
 │   │   ├── test_db.py                            # Migrations match the models; readiness check reports DB and schema state
 │   │   ├── test_dispatcher.py                    # The server-wide AI budget: per-user quotas alone don't stop many accounts…
 │   │   ├── test_finnhub.py                       # Finnhub provider against canned HTTP responses (no network).
+│   │   ├── test_hardening.py                     # Response headers, input bounds and what the API publishes about itself.
 │   │   ├── test_internal.py                      # The scheduler route that starts an alert pass on hosting without background…
 │   │   ├── test_llm_json.py                      # Finding the JSON object in a model reply.
 │   │   ├── test_log_config.py                    # Secret redaction, JSON/text formatters, request-id middleware
@@ -287,8 +288,12 @@ MoatMine/
 │   │   ├── app/                                  # Routes (App Router): one folder per page
 │   │   │   ├── agent/                            # AI agent page (ChatPanel)
 │   │   │   │   └── page.tsx
+│   │   │   ├── compare/
+│   │   │   │   └── page.tsx
 │   │   │   ├── learn/
 │   │   │   │   ├── page.test.tsx
+│   │   │   │   └── page.tsx
+│   │   │   ├── news/
 │   │   │   │   └── page.tsx
 │   │   │   ├── plans/                            # Buy plans: status, cooling-off, execute or cancel
 │   │   │   │   └── page.tsx
@@ -319,22 +324,33 @@ MoatMine/
 │   │   │   ├── AiSettingsCard.tsx                # Provider keys, model picker and external agent settings
 │   │   │   ├── AlertsBell.tsx                    # Unread alerts popover with mark-all-read
 │   │   │   ├── AllocationPie.tsx                 # Donut of holdings and cash weights
+│   │   │   ├── AppHeader.tsx                     # Bar above every page: stock search, sample-data label, alerts bell
 │   │   │   ├── AuthShell.tsx                     # Firebase sign-in gate (when configured) and the nav's sign-out link
 │   │   │   ├── BadTimesPanel.tsx                 # Crisis drawdowns vs a benchmark and the stock's worst falls
 │   │   │   ├── BookToggle.tsx                    # Real money / Paper switch and the paper-mode notice
-│   │   │   ├── ChatPanel.tsx                     # Agent chat with model picker, tool use and suggestions
+│   │   │   ├── ChatPanel.test.tsx
+│   │   │   ├── ChatPanel.tsx                     # Agent chat: model picker, formatted answers, saved conversation, suggestions
+│   │   │   ├── CompareChart.tsx                  # Several stocks on one chart as % change
+│   │   │   ├── DashboardBlocks.tsx               # Dashboard blocks: summary figures, holdings and targets
+│   │   │   ├── DashboardCustomiser.tsx           # Pick which dashboard blocks show, and their order
+│   │   │   ├── DecisionCard.tsx                  # Before you decide: points for and against a stock under the user's rules
 │   │   │   ├── DeviceDataCard.tsx
 │   │   │   ├── DriveSyncCard.test.tsx
 │   │   │   ├── DriveSyncCard.tsx
+│   │   │   ├── Icon.tsx                          # Inline SVG icons for the menus and the bell
 │   │   │   ├── LanguageSwitch.tsx
 │   │   │   ├── LearnModuleView.tsx
 │   │   │   ├── LocalAlertsRunner.tsx
+│   │   │   ├── Markdown.test.tsx
+│   │   │   ├── Markdown.tsx                      # AI answers as React elements; never raw HTML
+│   │   │   ├── MarketStrip.tsx                   # Today's move of the main markets, through index funds
+│   │   │   ├── MixedCurrencyNotice.tsx           # Warns that shekel prices are summed as dollars
 │   │   │   ├── MoatCard.tsx                      # Moat grade: return on capital, margin stability, growth over the years
 │   │   │   ├── MoveDataCard.tsx
 │   │   │   ├── Nav.test.tsx
 │   │   │   ├── Nav.tsx                           # Side navigation, and the bottom bar with More that replaces it on phones
 │   │   │   ├── NewsFeed.tsx                      # News across holdings and watchlist, filterable
-│   │   │   ├── PriceChart.tsx                    # Candles/line chart with ranges, SMAs and volume; labels sample data
+│   │   │   ├── PriceChart.tsx                    # Candles/line chart with ranges, SMAs, volume, my cost and a second stock in…
 │   │   │   ├── RatiosPanel.test.tsx
 │   │   │   ├── RatiosPanel.tsx                   # Provider ratios plus price/risk stats over a chosen lookback
 │   │   │   ├── ResearchPanels.tsx                # Company card, earnings, dividends, analysts and news panels
@@ -344,12 +360,14 @@ MoatMine/
 │   │   │   ├── SignInForm.tsx                    # Sign-in screen: email/password (create, reset) everywhere, Google in browsers…
 │   │   │   ├── StockScreener.test.tsx
 │   │   │   ├── StockScreener.tsx
-│   │   │   ├── SymbolSearch.tsx                  # Debounced ticker search with a results dropdown
+│   │   │   ├── SymbolSearch.tsx                  # Stock search with a keyboard-friendly results list
 │   │   │   ├── ThemeSwitch.tsx
 │   │   │   ├── ValuationPanel.tsx                # Fair-value models with editable assumptions
 │   │   │   └── ValueChart.tsx                    # Holdings value over time for one book
 │   │   ├── lib/                                  # API client, formatters and hooks
 │   │   │   ├── ai/
+│   │   │   │   ├── chatHistory.test.ts
+│   │   │   │   ├── chatHistory.ts
 │   │   │   │   ├── deviceChat.test.ts
 │   │   │   │   ├── deviceChat.ts
 │   │   │   │   ├── deviceTools.test.ts
@@ -375,6 +393,8 @@ MoatMine/
 │   │   │   │   ├── history.ts
 │   │   │   │   ├── migrate.test.ts
 │   │   │   │   ├── migrate.ts
+│   │   │   │   ├── news.test.ts
+│   │   │   │   ├── news.ts
 │   │   │   │   ├── notes.test.ts
 │   │   │   │   ├── notes.ts
 │   │   │   │   ├── plans.test.ts
@@ -399,7 +419,8 @@ MoatMine/
 │   │   │   │   │   ├── learn.ts
 │   │   │   │   │   ├── risk.ts
 │   │   │   │   │   ├── shell.ts
-│   │   │   │   │   └── stock.ts
+│   │   │   │   │   ├── stock.ts
+│   │   │   │   │   └── workspace.ts
 │   │   │   │   ├── current.test.ts
 │   │   │   │   ├── current.ts
 │   │   │   │   ├── index.test.tsx
@@ -456,8 +477,16 @@ MoatMine/
 │   │   │   │   └── sync.ts
 │   │   │   ├── api-schema.ts                     # Types generated from openapi.json (npm run gen:api); don't edit
 │   │   │   ├── api.ts                            # API client (Firebase ID token or dev token), error type, and the response…
+│   │   │   ├── chartData.test.ts
+│   │   │   ├── chartData.ts
+│   │   │   ├── compare.test.ts
+│   │   │   ├── compare.ts
+│   │   │   ├── dashboardLayout.test.ts
+│   │   │   ├── dashboardLayout.ts
 │   │   │   ├── dataSource.test.ts                # Which data-source labels count as sample data
 │   │   │   ├── dataSource.ts                     # IsSampleData: whether a result's data source is the mock provider or its…
+│   │   │   ├── decision.test.ts
+│   │   │   ├── decision.ts
 │   │   │   ├── firebase.ts                       # Firebase app and Auth from the NEXT_PUBLIC_FIREBASE_* settings; detects the…
 │   │   │   ├── format.test.ts
 │   │   │   ├── format.ts                         # Money (full and short, $950B), number, percent, date and tone formatters…
@@ -473,11 +502,13 @@ MoatMine/
 │   │   │   ├── useApi.test.ts
 │   │   │   ├── useApi.ts                         # Fetch hook; ignores responses from superseded requests
 │   │   │   ├── useBookMode.ts                    # Shared real/paper choice, remembered in localStorage
+│   │   │   ├── useDashboardLayout.ts
 │   │   │   ├── useIntroSeen.test.ts
 │   │   │   ├── useIntroSeen.ts
 │   │   │   ├── useLearnProgress.test.ts
 │   │   │   ├── useLearnProgress.ts
-│   │   │   └── useLoader.ts
+│   │   │   ├── useLoader.ts
+│   │   │   └── useSampleData.ts
 │   │   └── copy.test.ts                          # Fails if any UI copy calls an investment safe or its returns guaranteed
 │   ├── .env.example                              # API URL and (optional) Firebase web-app settings
 │   ├── .gitignore                                # Next.js build output and local env files

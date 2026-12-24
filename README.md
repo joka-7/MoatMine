@@ -48,8 +48,11 @@ Operating it (health checks, rollbacks, backups, `FERNET_KEY` rotation, outages)
 | **Stress tests** | Today's holdings replayed through the dot-com crash, 2008, 2011, Q4 2018, COVID and 2022, plus 10/20/35% market falls, against the user's loss limit |
 | Accounts & portfolio | Accounts with cash, holdings, live P/L, weights, day change, allocation donut, value-over-time chart |
 | **Real vs paper** | Paper (practice) accounts are a separate book. Real-money totals, risk, stress tests, alerts and position-size checks never include paper money. The dashboard, Portfolio and Risk pages have a Real money / Paper toggle, and the agent's portfolio tools take `mode: real \| paper` |
-| Watchlist | Symbols with notes and price alerts (above / below) |
-| Stock page | Candles or line chart, 1D–5Y ranges, SMA20/50 and volume overlays, zoom in/out/fit plus wheel and drag |
+| Watchlist | Symbols with notes and price alerts (above / below), editable in place |
+| Your dashboard | Choose which blocks to show and in what order: summary, market today, value chart, allocation, holdings, targets, news. Kept in the browser |
+| Compare | Up to four stocks side by side: price change on one chart, and safety, value, risk and quality figures with the better one highlighted |
+| Before you decide | On each stock: a short list of points for and against, held up against your own rules and what you already hold. Facts, not a recommendation |
+| Stock page | Candles or line chart, 1D–5Y ranges, SMA20/50 and volume overlays, zoom in/out/fit plus wheel and drag, your average cost as a line, and another stock overlaid in % |
 | Ratios | Valuation, profitability and health ratios from the provider; return, volatility, max drawdown, Sharpe, Sortino, RSI and SMA computed from candles, with a selectable lookback |
 | Company info | Description, sector, industry, employees, CEO, IPO, website, market cap |
 | Earnings & dividends | EPS actual vs estimate with surprise %, dividend history chart, stock splits |
@@ -58,11 +61,11 @@ Operating it (health checks, rollbacks, backups, `FERNET_KEY` rotation, outages)
 | Valuation indicators | PEG, earnings yield, FCF yield, P/FCF, P/B, dividend yield, payout ratio, EV/EBITDA, net debt/EBITDA |
 | Bad times | How the stock did in the dot-com crash, 2008, 2011, Q4 2018, COVID and 2022 vs SPY (or any benchmark): fall, time to recover, downside capture, and its own worst drawdowns |
 | Quality scores | Piotroski F-score with all 9 checks, and Altman Z-score with its zone |
-| News | Per-stock news by date window, an AI digest with sentiment (fast model, cached 1h), and a dashboard feed across holdings and watchlist |
+| News | Per-stock news by date window, an AI digest with sentiment (fast model, cached 1h), a dashboard feed across holdings and watchlist, and a News page with search and a stock filter |
 | My info | Your own notes, thesis, news and links per stock |
 | **PAPI / MAMI targets** | **P**rofit %, **A**mount (value), **P**eriod (days held), **I**ntent (category plus risk as annualised volatility %). Each has a target and **MA**x/**MI**n bounds. Scope is one symbol or the whole portfolio. Shown as live range bars. |
 | Alerts | A daily alert pass (each trading day, just after the US market opens) (`app/worker.py`) evaluates targets, watch prices, concentration and the loss limit, and writes de-duplicated alerts (bell menu) |
-| AI agent | Tool-using chat through **[ModelDispatcher](https://github.com/joka-7/ModelDispatcher)**, bound to the user's risk profile. Read tools: `get_portfolio`, `get_quote`, `get_ratios`, `get_news`, `get_company`, `get_earnings`, `get_analysts`, `get_dividends`, `get_valuation`, `get_bad_times`, `get_risk_profile`, `get_safety_score`, `safety_check`, `get_portfolio_risk`, `get_stress_test`, `get_news_feed`, `get_targets_status`, `get_watchlist`, `get_notes`. Write tools (`add_to_watchlist`, `save_note`) act only on a symbol the user named in their own message |
+| AI agent | Tool-using chat through **[ModelDispatcher](https://github.com/joka-7/ModelDispatcher)**, bound to the user's risk profile. Read tools: `get_portfolio`, `get_quote`, `get_ratios`, `get_news`, `get_company`, `get_earnings`, `get_analysts`, `get_dividends`, `get_valuation`, `get_bad_times`, `get_risk_profile`, `get_safety_score`, `safety_check`, `get_portfolio_risk`, `get_stress_test`, `get_news_feed`, `get_targets_status`, `get_watchlist`, `get_notes`. Write tools (`add_to_watchlist`, `save_note`) act only on a symbol the user named in their own message. Conversations are kept in the browser until sign-out |
 | AI settings | ModelDispatcher's shared `<ModelPicker>`: providers in fallback order, a model each, pooled keys (encrypted server-side), a favorite free AI app (`<AskExternallyButton>` / `<PasteExternalReply>` in chat), plus an **external agent** at any OpenAI-compatible base URL |
 | MCP | `/mcp/` exposes the read tools to Claude Desktop, Claude Code or any MCP client, using per-user revocable tokens. The write tools aren't served |
 

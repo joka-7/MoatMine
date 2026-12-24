@@ -45,6 +45,7 @@ export default function ValueChart({ mode, local = false }: { mode: BookMode; lo
       grid: { vertLines: { visible: false }, horzLines: { color: C.grid } },
       rightPriceScale: { borderVisible: false },
       timeScale: { borderVisible: false },
+      handleScroll: { vertTouchDrag: false }, // a finger moving down the chart scrolls the page
     });
     chartRef.current = chart;
     const up = points[points.length - 1].value >= points[0].value;

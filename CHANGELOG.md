@@ -7,10 +7,24 @@ API share one version.
 ## [Unreleased]
 
 ### Security
+- The API limits the length of every text it accepts to what the database can hold, refuses ticker symbols with unexpected characters, sends `nosniff`, frame, referrer, no-store and HSTS headers, and no longer serves its interactive docs in production. AI answers are formatted without ever running HTML from the model.
 - The GitHub Pages site now has a Content-Security-Policy (the desktop app already had one): only the site's own scripts and the exact inline scripts of each page run, plus Google's sign-in helpers. News links and note links that aren't `http`/`https` are no longer made clickable, so a `javascript:` link from a data provider can't run.
 - Updated Next.js to 16.5.3 (fixes the advisories reported for 16.3.8; the static export doesn't run the affected server features, but the server build does), and on the API certifi, pyasn1 and opentelemetry-api, which had published advisories. Dependabot now opens weekly grouped update PRs for the web app, desktop app, Tauri, API and GitHub Actions.
 
+### Added
+- **News page** with every headline about the stocks you hold or watch, a search box, a stock filter and "Ask AI about it". With data kept on the device, the feed follows the stocks on the device.
+- **Compare page**: up to four stocks on one chart and in one table, with the better figure of each row highlighted.
+- **Before you decide** on each stock's page: points for and against, held up against your own rules and your current position. Facts, not a recommendation.
+- The dashboard shows how the main markets did today, and **Customise** hides blocks and changes their order.
+- The price chart shows the bar under the pointer, your average cost as a line, and another stock overlaid in percent.
+- Positions, cash, price alerts and watchlist notes can be edited in place. Removing a position or a watched stock asks first.
+- AI answers are formatted (lists, tables, headings), can be copied, and the conversation is kept in the browser until you start a new one or sign out. News, stock and compare pages open the chat with a suggested question, which you send yourself.
+
 ### Changed
+- Stock search, the alerts bell and a "Sample data" label are at the top of every page; "/" jumps to the search and the arrow keys choose a result.
+- Portfolio and watchlist show what you have first and the forms below. On phones their tables, and the dashboard's, become cards, and AI replaces Risk in the bottom bar (Risk is under More).
+- Prices refresh by themselves while a page is open and when you return to it. The API shares quotes for 30 seconds and news for 10 minutes to stay within the data plan's limits; this also applies to the price a paper trade fills at.
+- The totals say so when Tel Aviv stocks, priced in shekels, are added up as dollars. Currency conversion is not supported yet.
 - Market data beyond Finnhub's free plan now comes from Yahoo Finance (`yfinance`, free, no key, personal use only) instead of FMP, and `FMP_API_KEY` is no longer read. The blueprint sets `YAHOO_ENABLED=true`. Yahoo gives daily, weekly and monthly chart prices back to the 1990s when Finnhub's plan has no candles, about four years of annual statements, so the Moat grade, Piotroski, Altman and valuation work beyond the few sample companies FMP's free plan allowed, and company descriptions, dividends, splits and analyst price targets.
 - On phones, a bar at the bottom of the screen with Dashboard, Portfolio, Watchlist, Risk and **More** replaces the menu that used to wrap into three rows above the page. More opens the other pages, the risk profile, Settings and sign-out.
 - Each ratio on a stock's Ratios panel and each line of "How the score is built" has a one-line explanation in plain words (for example what Altman Z, Piotroski or Sortino measure). Market caps read as `$950B` instead of `$950,000,000,000`, and the score table shows the company size, shares and multiples in the same readable form.
@@ -22,6 +36,8 @@ API share one version.
 - The watchlist screener has a new layout. It is three numbered steps (where to look, what to look for, load and compare); the sector, industry and country boxes and the filters line up in even columns grouped as value and risk, performance, and place in the yearly range; and results are cards with the company name, price and key numbers instead of a 13-column table, with a sort menu and direction button. It reads on a phone too.
 
 ### Fixed
+- The AI chat opens in browsers where `scrollIntoView` returns a promise.
+- The desktop app can reach the AI providers when AI runs on the device.
 - The watchlist screener no longer looks stuck. On a real data plan a full run costs hundreds of upstream calls, and the data source slows or refuses them; the app used to wait for the whole list with no sign of life. Now it asks for six companies at a time, shows rows as they arrive, has a **Stop** button, cuts a single slow company off after 20 seconds, keeps ratios for 6 hours, reports which companies were turned away because the data source was busy (with a retry button), gives up cleanly after three failed requests in a row, and warns before a run of more than 30 companies. `GET /screener/metrics` now returns an `error` of `rate_limited`, `timeout` or `no_data` per company.
 
 ### Added

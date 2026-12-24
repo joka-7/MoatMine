@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 
 // The dev token is the user id the backend trusts in AUTH_MODE=dev; a fresh one per test is a fresh account.
 test.beforeEach(async ({ page }, info) => {
@@ -105,4 +105,104 @@ test("the watchlist screener loads a country's numbers, filters them and adds a 
   await table.getByRole("listitem").filter({ hasText: "TEVA" }).getByRole("button", { name: "Add" }).click();
   await expect(page.getByText("Added 1 to your watchlist.")).toBeVisible();
   await expect(page.getByRole("list", { name: "Screener results" }).getByRole("listitem").filter({ hasText: /TEVA/ }).getByText("Watching")).toBeVisible();
+});
+
+const skipIntro = (page: Page) => page.addInitScript(() => window.localStorage.setItem("moatmine.intro", "seen"));
+
+/** Pick a symbol in the search box inside `scope`: Enter takes what was typed. */
+async function pickSymbol(scope: Locator, symbol: string) {
+  await scope.getByRole("combobox").fill(symbol);
+  await scope.getByRole("combobox").press("Enter");
+}
+
+test("a position and the account's cash can be corrected in place, and removing asks first", async ({ page }) => {
+  await skipIntro(page);
+  await page.goto("/portfolio/");
+  await page.getByPlaceholder("e.g. IBKR").fill("Main");
+  await page.getByLabel("Cash", { exact: true }).fill("1000");
+  await button(page, "Add account").click();
+
+  await page.getByRole("button", { name: "Edit cash: Main" }).click();
+  await page.getByRole("spinbutton", { name: "Cash" }).first().fill("2500");
+  await button(page, "Save").click();
+  await expect(page.getByRole("button", { name: "Edit cash: Main" })).toContainText("$2,500.00");
+
+  const form = page.locator("form").filter({ has: page.getByLabel("Opened") });
+  await form.getByLabel("Account").selectOption({ label: "Main" });
+  await pickSymbol(form.locator(".search"), "AAPL");
+  await form.getByLabel("Quantity").fill("10");
+  await form.getByLabel("Avg cost").fill("100");
+  await form.getByRole("button").click();
+
+  const row = page.getByRole("row").filter({ has: page.getByRole("link", { name: "AAPL" }) });
+  await row.getByRole("button", { name: "Edit" }).click();
+  await page.getByRole("form", { name: "Edit AAPL" }).getByLabel("Quantity").fill("7");
+  await button(page, "Save").click();
+  await expect(row.getByRole("cell", { name: "7", exact: true })).toBeVisible();
+
+  page.once("dialog", (d) => void d.dismiss());
+  await row.getByRole("button", { name: "Remove" }).click();
+  await expect(row).toBeVisible();
+  page.once("dialog", (d) => void d.accept());
+  await row.getByRole("button", { name: "Remove" }).click();
+  await expect(row).toHaveCount(0);
+});
+
+test("watching a stock puts it in the news page, and its alerts can be changed", async ({ page }) => {
+  await skipIntro(page);
+  await page.goto("/watchlist/");
+  const add = page.locator("form").filter({ has: button(page, "Add") });
+  await pickSymbol(add.locator(".search"), "TSLA");
+  await add.getByRole("button", { name: "Add" }).click();
+  await page.getByRole("row").filter({ hasText: "TSLA" }).getByRole("button", { name: "Edit" }).click();
+  await page.getByRole("form", { name: "Alerts for TSLA" }).getByLabel("Alert below").fill("99");
+  await button(page, "Save").click();
+  await expect(page.getByRole("cell", { name: "99", exact: true })).toBeVisible();
+
+  await page.goto("/news/");
+  await expect(page.getByText("TSLA: earnings preview (sample)")).toBeVisible();
+  await page.getByRole("searchbox", { name: "Search headlines…" }).fill("no such headline");
+  await expect(page.getByText("No headline matches.")).toBeVisible();
+});
+
+test("the compare page puts stocks side by side and keeps them in the address", async ({ page }) => {
+  await skipIntro(page);
+  await page.goto("/compare/?s=AAPL");
+  await pickSymbol(page.locator("main .search"), "MSFT");
+  await expect(page).toHaveURL(/s=AAPL%2CMSFT/);
+  await expect(page.getByRole("columnheader", { name: /MSFT/ })).toBeVisible();
+  await expect(page.locator("td.best").first()).toBeVisible();
+  await page.getByRole("button", { name: "Remove AAPL" }).click();
+  await expect(page.getByRole("columnheader", { name: /AAPL/ })).toHaveCount(0);
+});
+
+test("a dashboard block hidden by the user stays hidden after a reload", async ({ page }) => {
+  await skipIntro(page);
+  await page.goto("/");
+  const market = page.getByRole("region", { name: "The market today" });
+  await expect(market).toBeVisible();
+  await button(page, "Customise").click();
+  await page.getByRole("checkbox", { name: "The market today" }).uncheck();
+  await button(page, "Done").click();
+  await expect(market).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Holdings", exact: true })).toBeVisible();
+  await expect(market).toHaveCount(0);
+});
+
+test("the AI chat formats the answer, keeps it after a reload and can start over", async ({ page }) => {
+  await skipIntro(page);
+  await page.route("**/ai/models", (r) => r.fulfill({ json: [{ id: "auto", label: "Auto", available: true }] }));
+  await page.route("**/ai/chat", (r) => r.fulfill({ json: { model: "fake", content: "**Risk** is high\n\n- one\n- two", tools_used: ["get_quote"] } }));
+  await page.goto("/agent/?q=Is%20it%20risky%3F");
+  const box = page.getByRole("textbox", { name: "Message" });
+  await expect(box).toHaveValue("Is it risky?"); // a link fills the box; only the user sends
+  await box.press("Enter");
+  await expect(page.locator(".msg.assistant strong")).toHaveText("Risk");
+  await expect(page.locator(".msg.assistant li")).toHaveCount(2);
+
+  await page.goto("/agent/");
+  await expect(page.locator(".msg.assistant strong")).toHaveText("Risk");
+  await button(page, "New conversation").click();
+  await expect(page.locator(".msg")).toHaveCount(0);
 });

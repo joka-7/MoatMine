@@ -48,6 +48,12 @@ and the logic that isn't obvious, see [`LLD.md`](LLD.md).
   the default. The choice lives in `localStorage` and is applied as `<html data-theme>`
   (`web/src/lib/theme.tsx`); every colour is a CSS variable in `web/src/app/globals.css`, including the
   chart colours, so switching needs no re-render. The two canvas charts read `CANVAS_COLORS` instead.
+- **Personal view.** The dashboard's blocks can be hidden and reordered
+  (`web/src/lib/dashboardLayout.ts`), and AI conversations are kept per user and stock
+  (`web/src/lib/ai/chatHistory.ts`). Both live in this browser's `localStorage`, so they don't
+  follow the user to another device; signing out deletes the conversations.
+- **Fresh data.** `useLoader`/`useApi` take `refreshMs`: they reload on that interval while the page
+  is visible, and when the user comes back to it.
 - **First-run intro and Learn pages.** A new browser is sent from the dashboard to a six-step tour
   at `/welcome` once (`web/src/app/welcome/page.tsx`, `web/src/lib/useIntroSeen.ts`; replayable from
   Settings). `/learn` holds seven finance modules; each lesson has expandable more details and
@@ -180,7 +186,9 @@ sequenceDiagram
     `alembic upgrade head` in the API's start command (free instances have no pre-deploy step). A Postgres advisory lock in
     `migrations/env.py` makes concurrent runs safe.
 - **Cache: in-process only**, so each instance has its own:
-  - `app/cache.py` `ttl_cache` holds safety reports (10 min) and sector lookups (1 h). At 2,000
+  - `app/cache.py` `ttl_cache` holds safety reports (10 min) and sector lookups (1 h), and, in
+    `app/market/__init__.py`, quotes (30 s) and per-stock news (10 min), so pages that refresh
+    themselves share requests and stay within Finnhub's free 60 calls a minute. At 2,000
     entries it drops expired entries first, then the oldest, and prunes idle per-key locks.
   - `app/research.py` stores AI news summaries (1 h) in the same store via `cache.get`/`cache.put`.
   - ModelDispatcher's quota store is `InMemoryQuotaStore` (`app/ai/dispatcher.py`).
