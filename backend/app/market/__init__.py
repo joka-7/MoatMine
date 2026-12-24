@@ -22,6 +22,11 @@ logger = logging.getLogger(__name__)
 _FAILURES = (YahooError, httpx.HTTPError, KeyError, IndexError, TypeError, ValueError)
 
 
+# open pages refresh themselves; these keep that within Finnhub's free 60 calls a minute
+QUOTE_SECONDS = 30
+NEWS_SECONDS = 600
+
+
 def describe_error(e: BaseException) -> dict[str, object]:
     """Loggable fields for a provider error. Never the message: httpx errors embed the URL."""
     status = e.response.status_code if isinstance(e, httpx.HTTPStatusError) else None
@@ -35,6 +40,17 @@ async def _yahoo_daily(provider: "RoutedProvider", symbol: str, first_year: int)
     assert provider.yahoo is not None
     start = int(datetime(first_year, 1, 1, tzinfo=UTC).timestamp())
     return await provider.yahoo.daily_candles(symbol, start, int(time.time()))
+
+
+@ttl_cache(QUOTE_SECONDS)
+async def _quote(provider: "RoutedProvider", symbol: str) -> Quote:
+    yahoo = provider._yahoo_for(symbol)
+    return await (yahoo.quote(symbol) if yahoo else provider.primary.quote(symbol))
+
+
+@ttl_cache(NEWS_SECONDS)
+async def _news(provider: "RoutedProvider", symbol: str, days: int) -> list[NewsItem]:
+    return await provider.primary.news(symbol, days)
 
 
 @ttl_cache(3600)
@@ -63,8 +79,9 @@ class RoutedProvider:
         return self.yahoo if self.yahoo is not None and is_tase(symbol) else None
 
     async def quote(self, symbol: str) -> Quote:
-        yahoo = self._yahoo_for(symbol)
-        return await (yahoo.quote(symbol) if yahoo else self.primary.quote(symbol))
+        """The latest price, at most `QUOTE_SECONDS` old."""
+        quote = await _quote(self, symbol)
+        return quote.copy()
 
     async def candles(self, symbol: str, resolution: str, start: int, end: int) -> list[Candle]:
         """The primary's bars; if its plan has none (or it's a Tel Aviv symbol), Yahoo's end-of-day bars; then sample bars.
@@ -96,7 +113,8 @@ class RoutedProvider:
         return await (yahoo.metrics(symbol) if yahoo else self.primary.metrics(symbol))
 
     async def news(self, symbol: str, days: int = 14) -> list[NewsItem]:
-        return await self.primary.news(symbol, days)
+        """Headlines from the last `days` days, at most `NEWS_SECONDS` old."""
+        return [item.copy() for item in await _news(self, symbol, days)]
 
     async def profile(self, symbol: str) -> JSONDict:
         yahoo = self._yahoo_for(symbol)

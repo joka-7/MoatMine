@@ -9,7 +9,7 @@ import pytest
 from app import cache
 from app.jsontypes import JSONDict
 from app.market import RoutedProvider
-from app.market.base import FUNDAMENTAL_KEYS, Candle
+from app.market.base import FUNDAMENTAL_KEYS, Candle, NewsItem, Quote
 from app.market.finnhub import FinnhubProvider
 from app.market.mock import MockProvider
 from app.market.sources import MOCK_FALLBACK, source_label, track_sources
@@ -213,7 +213,7 @@ def test_tel_aviv_fundamentals_are_empty_rather_than_an_error_when_yahoo_fails()
     assert f["statements"] is None and f["eps"] is None and set(f) == {*FUNDAMENTAL_KEYS, "statements"}
 
 
-def test_a_company_page_reads_yahoos_summary_once_but_quotes_always_read_it_fresh():
+def test_a_company_page_reads_yahoos_summary_once_but_quotes_never_use_that_copy():
     yahoo = FakeYahoo(info={"currency": "USD", "regularMarketPrice": 10.0})
     p = RoutedProvider(MockProvider(), YahooProvider(yahoo))
 
@@ -225,7 +225,39 @@ def test_a_company_page_reads_yahoos_summary_once_but_quotes_always_read_it_fres
         await p.quote("LUMI.TA")
 
     asyncio.run(page())
-    assert yahoo.calls.count("info") == 3  # one for the page, one per quote
+    assert yahoo.calls.count("info") == 2  # one for the page, one for both quotes
+
+
+class CountingPrimary(MockProvider):
+    """Sample data that records which quotes and news were really fetched."""
+
+    def __init__(self) -> None:
+        self.calls: list[tuple[str, str, int | None]] = []
+
+    async def quote(self, symbol: str) -> Quote:
+        self.calls.append(("quote", symbol, None))
+        return await super().quote(symbol)
+
+    async def news(self, symbol: str, days: int = 14) -> list[NewsItem]:
+        self.calls.append(("news", symbol, days))
+        return await super().news(symbol, days)
+
+
+def test_pages_refreshing_together_share_one_quote_and_one_news_request():
+    primary = CountingPrimary()
+    p = RoutedProvider(primary)
+
+    async def refresh() -> None:
+        first = await p.quote("AAPL")
+        first["price"] = -1  # a caller's change must not reach the next one
+        assert (await p.quote("AAPL"))["price"] > 0
+        await p.quote("MSFT")
+        await p.news("AAPL", 7)
+        await p.news("AAPL", 7)
+        await p.news("AAPL", 30)
+
+    asyncio.run(refresh())
+    assert primary.calls == [("quote", "AAPL", None), ("quote", "MSFT", None), ("news", "AAPL", 7), ("news", "AAPL", 30)]
 
 
 def test_provider_name_lists_the_sources_in_use():
