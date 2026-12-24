@@ -33,6 +33,11 @@ export async function authToken(): Promise<string> {
   return user.getIdToken(); // refreshed by Firebase shortly before it expires
 }
 
+/** Who is signed in, for keeping one user's browser data apart from another's. */
+export function currentUserId(): string {
+  return FIREBASE_CONFIGURED ? firebaseAuth().currentUser?.uid ?? "" : devToken();
+}
+
 export class ApiError extends Error {
   constructor(public status: number, message: string, public body?: unknown) {
     super(message);

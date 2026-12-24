@@ -130,6 +130,8 @@
   "executed": "בוצעה",
   "cancelled": "בוטלה",
   "That account no longer exists.": "החשבון הזה כבר לא קיים.",
+  "That position no longer exists.": "הפוזיציה הזו כבר לא קיימת.",
+  "That watchlist entry no longer exists.": "הפריט הזה כבר לא ברשימת המעקב.",
   "Paper accounts are not available while your data is kept on this device.": "חשבונות תרגול אינם זמינים כל עוד הנתונים שלכם נשמרים במכשיר הזה.",
   "A target needs a name.": "ליעד חייב להיות שם.",
   "Sign in to continue.": "התחברו כדי להמשיך.",

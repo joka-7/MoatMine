@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "../api";
 import { setLocalMode } from "../localMode";
 import { LocalStore, MemoryBackend } from "../store";
-import { addAccount, addHolding, getPortfolio, listAccounts, removeAccount, removeHolding } from "./portfolio";
+import { addAccount, addHolding, getPortfolio, listAccounts, removeAccount, removeHolding, updateCash, updateHolding } from "./portfolio";
 
 let store = new LocalStore(new MemoryBackend());
 vi.mock("../api", () => ({ api: vi.fn() }));
@@ -112,5 +112,34 @@ describe("removeAccount and removeHolding", () => {
     await removeHolding(await onlyId("holdings"));
     expect(await store.list("holdings")).toEqual([]);
     expect(await store.list("accounts")).toHaveLength(1);
+  });
+});
+
+describe("updateHolding", () => {
+  it("patches the server when local mode is off", async () => {
+    await updateHolding(7, { quantity: 3, avg_cost: 90 });
+    expect(mockedApi).toHaveBeenCalledWith("/holdings/7", { method: "PATCH", json: { quantity: 3, avg_cost: 90 } });
+  });
+
+  it("changes quantity and cost on the device and keeps the rest", async () => {
+    setLocalMode(true);
+    await addAccount(account);
+    mockedApi.mockImplementation(quoteFor({ AAPL: 100 }) as never);
+    await addHolding({ account_id: await onlyId("accounts"), symbol: "AAPL", quantity: 1, avg_cost: 80 });
+    await updateHolding(await onlyId("holdings"), { quantity: 3, avg_cost: 90 });
+    expect(await store.list("holdings")).toMatchObject([{ symbol: "AAPL", quantity: 3, avgCost: 90 }]);
+    await expect(updateHolding("gone", { quantity: 1, avg_cost: 1 })).rejects.toThrow("no longer exists");
+  });
+});
+
+describe("updateCash", () => {
+  it("sends the whole account to the server, and changes only the cash on the device", async () => {
+    await updateCash({ id: 4, ...account }, 900);
+    expect(mockedApi).toHaveBeenCalledWith("/accounts/4", { method: "PUT", json: { ...account, cash: 900 } });
+
+    setLocalMode(true);
+    await addAccount(account);
+    await updateCash({ id: await onlyId("accounts"), ...account }, 900);
+    expect(await listAccounts(true)).toMatchObject([{ name: "Main", cash: 900 }]);
   });
 });

@@ -53,6 +53,22 @@ export async function addWatch(input: WatchInput): Promise<void> {
   await store.put("watchlist", record);
 }
 
+/**
+ * Change a watched symbol's note and price alerts.
+ *
+ * @throws Error when it is no longer on this device's watchlist.
+ */
+export async function updateWatch(id: number | string, input: WatchInput): Promise<void> {
+  if (!isLocalMode()) {
+    await api(`/watchlist/${id}`, { method: "PUT", json: input });
+    return;
+  }
+  const store = await portfolioStore();
+  const stored = await store.get("watchlist", String(id));
+  if (!stored) throw localizedError("That watchlist entry no longer exists.");
+  await store.put("watchlist", { ...stored, note: input.note, alertAbove: input.alert_above, alertBelow: input.alert_below });
+}
+
 export async function removeWatch(id: number | string): Promise<void> {
   if (isLocalMode()) await (await portfolioStore()).remove("watchlist", String(id));
   else await api(`/watchlist/${id}`, { method: "DELETE" });

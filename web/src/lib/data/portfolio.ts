@@ -113,3 +113,42 @@ export async function removeHolding(id: number | string): Promise<void> {
   if (isLocalMode()) await (await portfolioStore()).remove("holdings", String(id));
   else await api(`/holdings/${id}`, { method: "DELETE" });
 }
+
+export interface HoldingChange {
+  quantity: number;
+  avg_cost: number;
+}
+
+/**
+ * Correct a recorded real-money position. The server refuses this for paper positions, which
+ * change only through buys and sells.
+ *
+ * @throws Error when the position is no longer on this device.
+ */
+export async function updateHolding(id: number | string, change: HoldingChange): Promise<void> {
+  if (!isLocalMode()) {
+    await api(`/holdings/${id}`, { method: "PATCH", json: change });
+    return;
+  }
+  const store = await portfolioStore();
+  const holding = await store.get("holdings", String(id));
+  if (!holding) throw localizedError("That position no longer exists.");
+  await store.put("holdings", { ...holding, quantity: change.quantity, avgCost: change.avg_cost });
+}
+
+/**
+ * Set an account's cash balance.
+ *
+ * @throws Error when the account is no longer on this device.
+ */
+export async function updateCash(account: Account, cash: number): Promise<void> {
+  if (!isLocalMode()) {
+    const { name, broker, currency } = account;
+    await api(`/accounts/${account.id}`, { method: "PUT", json: { name, broker, currency, cash } });
+    return;
+  }
+  const store = await portfolioStore();
+  const stored = await store.get("accounts", String(account.id));
+  if (!stored) throw localizedError("That account no longer exists.");
+  await store.put("accounts", { ...stored, cash });
+}

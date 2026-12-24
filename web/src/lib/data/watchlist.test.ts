@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "../api";
 import { setLocalMode } from "../localMode";
 import { LocalStore, MemoryBackend } from "../store";
-import { addWatch, listWatch, removeWatch } from "./watchlist";
+import { addWatch, listWatch, removeWatch, updateWatch } from "./watchlist";
 
 let store = new LocalStore(new MemoryBackend());
 vi.mock("../api", () => ({ api: vi.fn() }));
@@ -72,5 +72,23 @@ describe("removeWatch", () => {
     if (!row) throw new Error("expected a record");
     await removeWatch(row.id);
     expect(await store.list("watchlist")).toEqual([]);
+  });
+});
+
+describe("updateWatch", () => {
+  const change = { symbol: "AAPL", note: "wait", alert_above: 250, alert_below: null };
+
+  it("puts the change to the server when local mode is off", async () => {
+    await updateWatch(3, change);
+    expect(vi.mocked(api)).toHaveBeenCalledWith("/watchlist/3", { method: "PUT", json: change });
+  });
+
+  it("changes the alerts on the device", async () => {
+    setLocalMode(true);
+    await addWatch({ symbol: "AAPL", note: "", alert_above: null, alert_below: 100 });
+    const [entry] = await store.list("watchlist");
+    await updateWatch(entry?.id ?? "", change);
+    expect(await store.list("watchlist")).toMatchObject([{ symbol: "AAPL", note: "wait", alertAbove: 250, alertBelow: null }]);
+    await expect(updateWatch("gone", change)).rejects.toThrow("no longer exists");
   });
 });

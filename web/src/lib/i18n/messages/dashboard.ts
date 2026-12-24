@@ -26,7 +26,7 @@ export const en = {
 
   "dashboard.alerts.title": "Alerts",
   "dashboard.alerts.markAllRead": "Mark all read",
-  "dashboard.alerts.empty": "No alerts. The worker checks targets and watch prices every few minutes.",
+  "dashboard.alerts.empty": "No alerts. Targets, price alerts and your risk rules are checked every trading day after the market opens.",
 
   "dashboard.allocation.empty": "No allocation yet.",
   "dashboard.search.placeholder": "Search symbol…",
@@ -204,7 +204,7 @@ export const he: { readonly [K in keyof typeof en]: string } = {
 
   "dashboard.alerts.title": "התראות",
   "dashboard.alerts.markAllRead": "סימון הכול כנקרא",
-  "dashboard.alerts.empty": "אין התראות. המערכת בודקת יעדים ומחירים ברשימת המעקב כל כמה דקות.",
+  "dashboard.alerts.empty": "אין התראות. היעדים, התראות המחיר וכללי הסיכון שלכם נבדקים בכל יום מסחר אחרי פתיחת השוק.",
 
   "dashboard.allocation.empty": "עדיין אין פיזור נכסים.",
   "dashboard.search.placeholder": "חיפוש סימול…",

@@ -14,7 +14,7 @@ afterEach(cleanup);
 
 function showing(dataSource: string) {
   const data: Ratios = { fundamental: { pe: 20 }, price: { volatility_pct: 25 }, data_source: dataSource };
-  vi.mocked(useApi).mockReturnValue({ data, error: null, loading: false, reload: async () => undefined, setData: () => undefined });
+  vi.mocked(useApi).mockReturnValue({ data, error: null, loading: false, updatedAt: null, reload: async () => undefined, setData: () => undefined });
   render(<RatiosPanel symbol="AAPL" />);
 }
 
