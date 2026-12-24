@@ -36,7 +36,10 @@ export default function ChatPanel({ symbol, height = 520, suggestions = [] }: { 
   const [keyWizard, setKeyWizard] = useState(false);
   const end = useRef<HTMLDivElement>(null);
 
-  useEffect(() => end.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }), [msgs, busy]);
+  useEffect(() => {
+    // braces matter: newer browsers return a promise here, and React would call it as the cleanup
+    end.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }, [msgs, busy]);
 
   useEffect(() => {
     if (!ready || !local) return;
