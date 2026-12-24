@@ -49,6 +49,7 @@
           },
           "currency": {
             "default": "USD",
+            "maxLength": 3,
             "title": "Currency",
             "type": "string"
           },
@@ -80,6 +81,7 @@
           },
           "currency": {
             "default": "USD",
+            "maxLength": 3,
             "title": "Currency",
             "type": "string"
           },
@@ -200,6 +202,7 @@
             "items": {
               "$ref": "#/components/schemas/ChatMessage"
             },
+            "maxItems": 100,
             "minItems": 1,
             "title": "Messages",
             "type": "array"
@@ -230,6 +233,7 @@
       "ChatMessage": {
         "properties": {
           "content": {
+            "maxLength": 20000,
             "title": "Content",
             "type": "string"
           },
@@ -645,6 +649,7 @@
         "properties": {
           "body": {
             "default": "",
+            "maxLength": 20000,
             "title": "Body",
             "type": "string"
           },
@@ -667,6 +672,7 @@
           },
           "url": {
             "default": "",
+            "maxLength": 1000,
             "title": "Url",
             "type": "string"
           }
@@ -681,6 +687,7 @@
         "properties": {
           "body": {
             "default": "",
+            "maxLength": 20000,
             "title": "Body",
             "type": "string"
           },
@@ -716,6 +723,7 @@
           },
           "url": {
             "default": "",
+            "maxLength": 1000,
             "title": "Url",
             "type": "string"
           }
@@ -1146,6 +1154,7 @@
           },
           "intent_note": {
             "default": "",
+            "maxLength": 500,
             "title": "Intent Note",
             "type": "string"
           },
@@ -1257,6 +1266,7 @@
           "symbol": {
             "anyOf": [
               {
+                "maxLength": 16,
                 "type": "string"
               },
               {
@@ -1326,6 +1336,7 @@
           },
           "intent_note": {
             "default": "",
+            "maxLength": 500,
             "title": "Intent Note",
             "type": "string"
           },
@@ -1437,6 +1448,7 @@
           "symbol": {
             "anyOf": [
               {
+                "maxLength": 16,
                 "type": "string"
               },
               {
@@ -1519,6 +1531,7 @@
           },
           "note": {
             "default": "",
+            "maxLength": 500,
             "title": "Note",
             "type": "string"
           },
@@ -1565,6 +1578,7 @@
           },
           "note": {
             "default": "",
+            "maxLength": 500,
             "title": "Note",
             "type": "string"
           },
@@ -3039,6 +3053,7 @@
             "name": "q",
             "required": true,
             "schema": {
+              "maxLength": 80,
               "minLength": 1,
               "title": "Q",
               "type": "string"

@@ -1,4 +1,5 @@
 import asyncio
+import re
 import time
 from collections.abc import Sequence
 from typing import Literal
@@ -28,17 +29,30 @@ feed_router = APIRouter(tags=["news"], dependencies=[Depends(rate_limited("marke
 MAX_CANDLES = 10_000  # a year of hourly bars; bounds the work one request can ask for
 
 
+# letters, digits and the punctuation tickers use: BRK.B, TEVA.TA, BTC-USD, ^GSPC, EURUSD=X, BINANCE:BTCUSDT
+_TICKER = re.compile(r"[A-Z0-9.^=:\-]{1,24}")
+
+
 def _sym(symbol: str) -> str:
-    return symbol.strip().upper()
+    """The ticker in upper case.
+
+    Raises:
+        HTTPException: 422 when it can't be a ticker, so arbitrary text never reaches a provider's URL.
+    """
+    sym = symbol.strip().upper()
+    if not _TICKER.fullmatch(sym):
+        raise HTTPException(422, "not a valid symbol")
+    return sym
 
 
 @router.get("/search")
-async def search(q: str = Query(min_length=1), provider: MarketProvider = Depends(get_provider)) -> list[JSONDict]:
+async def search(q: str = Query(min_length=1, max_length=80), provider: MarketProvider = Depends(get_provider)) -> list[JSONDict]:
     return await provider.search(q)
 
 
 @router.get("/{symbol}/quote", response_model=QuoteOut)
-async def quote(symbol: str, provider: MarketProvider = Depends(get_provider)) -> Quote:
+async def quote(symbol: str, response: Response, provider: MarketProvider = Depends(get_provider)) -> Quote:
+    response.headers["X-Data-Source"] = provider.name
     return await provider.quote(_sym(symbol))
 
 
