@@ -10,8 +10,8 @@ from app.cache import ttl_cache
 from app.config import get_settings
 from app.jsontypes import JSONDict
 from app.market.bars import EOD_RESOLUTIONS, regroup
-from app.market.base import FUNDAMENTAL_KEYS, Candle, FxRates, MarketProvider, NewsItem, Quote
-from app.market.yahoo import YahooError, is_tase
+from app.market.base import FUNDAMENTAL_KEYS, Candle, FxHistory, FxRates, MarketProvider, NewsItem, Quote
+from app.market.yahoo import YahooError, is_index, is_tase
 
 if TYPE_CHECKING:
     from app.market.yahoo import YahooProvider
@@ -59,6 +59,11 @@ async def _fx_rates(provider: "RoutedProvider") -> FxRates:
     return await provider.primary.fx_rates()
 
 
+@ttl_cache(FX_SECONDS)
+async def _fx_history(provider: "RoutedProvider") -> FxHistory:
+    return await provider.primary.fx_history()
+
+
 @ttl_cache(3600)
 async def _yahoo_search(provider: "RoutedProvider", query: str) -> list[JSONDict]:
     assert provider.yahoo is not None
@@ -69,7 +74,7 @@ class RoutedProvider:
     """The primary provider (mock / finnhub), filled in by Yahoo (yfinance) when YAHOO_ENABLED is set:
     daily, weekly and monthly bars when the primary's plan has none, annual statements and the
     valuation inputs built from them, company descriptions, dividends, splits and price targets,
-    and everything for Tel Aviv (".TA") symbols.
+    and everything for indices and Tel Aviv (".TA") symbols.
 
     Any Yahoo failure falls back to the primary, so a missing source never breaks a page; each
     fallback is logged so a block or a changed reply shows up in the logs.
@@ -81,8 +86,8 @@ class RoutedProvider:
         self.name = primary.name + ("+yahoo" if yahoo else "")
 
     def _yahoo_for(self, symbol: str) -> "YahooProvider | None":
-        """Yahoo, when it is configured and `symbol` is a Tel Aviv listing the primary doesn't cover."""
-        return self.yahoo if self.yahoo is not None and is_tase(symbol) else None
+        """Yahoo, when it is configured and `symbol` is an index or a Tel Aviv listing, which the primary doesn't cover."""
+        return self.yahoo if self.yahoo is not None and (is_tase(symbol) or is_index(symbol)) else None
 
     async def quote(self, symbol: str) -> Quote:
         """The latest price, at most `QUOTE_SECONDS` old."""
@@ -90,7 +95,7 @@ class RoutedProvider:
         return quote.copy()
 
     async def candles(self, symbol: str, resolution: str, start: int, end: int) -> list[Candle]:
-        """The primary's bars; if its plan has none (or it's a Tel Aviv symbol), Yahoo's end-of-day bars; then sample bars.
+        """The primary's bars; if its plan has none (or it's an index or a Tel Aviv symbol), Yahoo's end-of-day bars; then sample bars.
 
         Yahoo is only asked for daily history, so intraday charts keep falling back to sample bars.
         Bars from Yahoo are real prices: the result is labelled "<primary>+yahoo…", not sample data.
@@ -99,7 +104,7 @@ class RoutedProvider:
         sample = getattr(self.primary, "sample_candles", None)
         if self.yahoo is None or live is None or sample is None or resolution not in EOD_RESOLUTIONS:
             return await self.primary.candles(symbol, resolution, start, end)
-        if not is_tase(symbol):
+        if self._yahoo_for(symbol) is None:
             bars: list[Candle] | None = await live(symbol, resolution, start, end)
             if bars is not None:
                 return bars
@@ -124,6 +129,9 @@ class RoutedProvider:
 
     async def fx_rates(self) -> FxRates:
         return await _fx_rates(self)
+
+    async def fx_history(self) -> FxHistory:
+        return await _fx_history(self)
 
     async def profile(self, symbol: str) -> JSONDict:
         yahoo = self._yahoo_for(symbol)

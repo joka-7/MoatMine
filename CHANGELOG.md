@@ -13,6 +13,7 @@ API share one version.
 
 ### Added
 - **News page** with every headline about the stocks you hold or watch, a search box, a stock filter and "Ask AI about it". With data kept on the device, the feed follows the stocks on the device.
+- **Markets page**: the dollar, euro and pound against the shekel, and the main indices (Tel Aviv 35 and 125, S&P 500, Nasdaq, Dow Jones, US small caps) with a chart for each. Rates are the European Central Bank's and go back 90 days; indices need `YAHOO_ENABLED`.
 - **Compare page**: up to four stocks on one chart and in one table, with the better figure of each row highlighted.
 - **Before you decide** on each stock's page: points for and against, held up against your own rules and your current position. Facts, not a recommendation.
 - The dashboard shows how the main markets did today, and **Customise** hides blocks and changes their order.

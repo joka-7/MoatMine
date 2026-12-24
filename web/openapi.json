@@ -481,6 +481,48 @@
         "title": "CheckSafetyOut",
         "type": "object"
       },
+      "FxDayOut": {
+        "properties": {
+          "as_of": {
+            "title": "As Of",
+            "type": "string"
+          },
+          "rates": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "title": "Rates",
+            "type": "object"
+          }
+        },
+        "required": [
+          "as_of",
+          "rates"
+        ],
+        "title": "FxDayOut",
+        "type": "object"
+      },
+      "FxHistoryOut": {
+        "properties": {
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/FxDayOut"
+            },
+            "title": "Days",
+            "type": "array"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "days"
+        ],
+        "title": "FxHistoryOut",
+        "type": "object"
+      },
       "FxOut": {
         "properties": {
           "as_of": {
@@ -2161,6 +2203,33 @@
           }
         ],
         "summary": "Exchange Rates",
+        "tags": [
+          "news"
+        ]
+      }
+    },
+    "/fx/history": {
+      "get": {
+        "description": "US dollars per unit of each supported currency, for each published day of the last 90.",
+        "operationId": "exchange_rate_history_fx_history_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FxHistoryOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Exchange Rate History",
         "tags": [
           "news"
         ]

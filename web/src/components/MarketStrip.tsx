@@ -30,7 +30,7 @@ export default function MarketStrip() {
     <section className="card" aria-label={t("market.title")}>
       <h2>{t("market.title")}</h2>
       <div className="markets">{MARKETS.map(([symbol, label]) => <Market key={symbol} symbol={symbol} label={label} />)}</div>
-      <div className="hint">{t("market.note")}</div>
+      <div className="hint">{t("market.note")} <Link href="/markets" style={{ color: "var(--accent)" }}>{t("market.more")}</Link></div>
     </section>
   );
 }

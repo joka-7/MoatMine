@@ -1,6 +1,7 @@
 """Yahoo provider over a fake yfinance client (no network): mapping, units and agorot → shekels."""
 
 import asyncio
+import time
 from datetime import UTC, date, datetime
 from typing import Any
 
@@ -10,7 +11,7 @@ import pytest
 from app import cache
 from app.errors import MarketDataError
 from app.jsontypes import JSONDict
-from app.market.base import Candle
+from app.market.base import Candle, Quote
 from app.market.statements import Annual
 from app.market.yahoo import (
     BALANCE_ROWS,
@@ -232,3 +233,33 @@ def test_bars_from_frame_skips_rows_without_prices_and_sorts_oldest_first():
 def test_events_from_series_are_newest_first():
     series = pd.Series([0.5, 0.6], index=pd.to_datetime(["2023-05-01", "2024-05-01"]))
     assert events_from_series(series) == [(date(2024, 5, 1), 0.6), (date(2023, 5, 1), 0.5)]
+
+
+def test_first_summary_is_read_alone_and_the_rest_together():
+    """yfinance opens its Yahoo session on the first call; calls racing to open it are refused."""
+    running = most_before_ready = most = 0
+
+    class Session(FakeClient):
+        def info(self, symbol: str) -> JSONDict:
+            nonlocal running, most, most_before_ready
+            running += 1
+            most = max(most, running)
+            time.sleep(0.02)
+            running -= 1
+            most_before_ready = most_before_ready or most
+            return {"regularMarketPrice": 10, "currency": "USD"}
+
+    provider = YahooProvider(Session())
+
+    async def page() -> list[Quote]:
+        return list(await asyncio.gather(*(provider.quote(s) for s in ("^GSPC", "^IXIC", "^DJI", "^RUT"))))
+
+    assert [q["price"] for q in asyncio.run(page())] == [10] * 4
+    assert most_before_ready == 1 and most > 1
+
+
+@pytest.mark.parametrize(("symbol", "price", "change"), [("TEVA.TA", 60.0, 10.0), ("TA35.TA", 6000.0, 1000.0)])
+def test_quote_uses_the_last_daily_close_when_the_summary_has_no_price(symbol, price, change):
+    bars: list[Candle] = [{"t": _ts(day), "o": c, "h": c, "l": c, "c": c, "v": 0} for day, c in (("2026-01-04", 5000), ("2026-01-05", 6000))]
+    q = run(FakeClient(info={}, history=PriceHistory("ILA", bars)), "quote", symbol)
+    assert (q["price"], q["change"], q["change_pct"], q["ts"]) == (price, change, 20.0, _ts("2026-01-05"))

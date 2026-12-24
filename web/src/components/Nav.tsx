@@ -13,6 +13,7 @@ const LINKS: readonly NavLink[] = [
   ["/", "nav.dashboard", "home"],
   ["/portfolio", "nav.portfolio", "briefcase"],
   ["/watchlist", "nav.watchlist", "eye"],
+  ["/markets", "nav.markets", "markets"],
   ["/news", "nav.news", "news"],
   ["/compare", "nav.compare", "compare"],
   ["/agent", "nav.agent", "chat"],

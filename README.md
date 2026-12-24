@@ -50,6 +50,7 @@ Operating it (health checks, rollbacks, backups, `FERNET_KEY` rotation, outages)
 | **Real vs paper** | Paper (practice) accounts are a separate book. Real-money totals, risk, stress tests, alerts and position-size checks never include paper money. The dashboard, Portfolio and Risk pages have a Real money / Paper toggle, and the agent's portfolio tools take `mode: real \| paper` |
 | Watchlist | Symbols with notes and price alerts (above / below), editable in place |
 | Your dashboard | Choose which blocks to show and in what order: summary, market today, value chart, allocation, holdings, targets, news. Kept in the browser |
+| Markets | The dollar, euro and pound against the shekel (European Central Bank, 90 days) and the main indices, Tel Aviv 35 and 125 included (Yahoo), with a chart for each |
 | Compare | Up to four stocks side by side: price change on one chart, and safety, value, risk and quality figures with the better one highlighted |
 | Before you decide | On each stock: a short list of points for and against, held up against your own rules and what you already hold. Facts, not a recommendation |
 | Stock page | Candles or line chart, 1D–5Y ranges, SMA20/50 and volume overlays, zoom in/out/fit plus wheel and drag, your average cost as a line, and another stock overlaid in % |

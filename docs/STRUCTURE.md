@@ -295,6 +295,8 @@ MoatMine/
 │   │   │   ├── learn/
 │   │   │   │   ├── page.test.tsx
 │   │   │   │   └── page.tsx
+│   │   │   ├── markets/
+│   │   │   │   └── page.tsx
 │   │   │   ├── news/
 │   │   │   │   └── page.tsx
 │   │   │   ├── plans/                            # Buy plans: status, cooling-off, execute or cancel
@@ -327,6 +329,7 @@ MoatMine/
 │   │   │   ├── AlertsBell.tsx                    # Unread alerts popover with mark-all-read
 │   │   │   ├── AllocationPie.tsx                 # Donut of holdings and cash weights
 │   │   │   ├── AppHeader.tsx                     # Bar above every page: stock search, sample-data label, alerts bell
+│   │   │   ├── AreaChart.tsx                     # One line over time, green or red by direction
 │   │   │   ├── AuthShell.tsx                     # Firebase sign-in gate (when configured) and the nav's sign-out link
 │   │   │   ├── BadTimesPanel.tsx                 # Crisis drawdowns vs a benchmark and the stock's worst falls
 │   │   │   ├── BookToggle.tsx                    # Real money / Paper switch and the paper-mode notice
@@ -497,6 +500,8 @@ MoatMine/
 │   │   │   ├── googleApp.test.ts
 │   │   │   ├── googleApp.ts
 │   │   │   ├── localMode.ts
+│   │   │   ├── markets.test.ts
+│   │   │   ├── markets.ts                        # The indices and currencies of the Markets page, and shekel rates by day
 │   │   │   ├── safeUrl.test.ts
 │   │   │   ├── safeUrl.ts                        # WebUrl: keeps a provider's link only if it is http(s), so javascript: links…
 │   │   │   ├── safetyComponents.test.ts

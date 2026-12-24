@@ -187,6 +187,20 @@ test("watching a stock puts it in the news page, and its alerts can be changed",
   await expect(page.getByText("No headline matches.")).toBeVisible();
 });
 
+test("the markets page charts an exchange rate and an index", async ({ page }) => {
+  await skipIntro(page);
+  await page.goto("/markets/");
+  const dollar = page.getByRole("button", { name: /US dollar/ });
+  await expect(dollar).toContainText("₪");
+  await expect(dollar).toHaveAttribute("aria-pressed", "true");
+  const chart = page.getByRole("region", { name: "Chart" });
+  await expect(chart.locator("canvas").first()).toBeVisible();
+  await page.getByRole("button", { name: /Tel Aviv 35/ }).click();
+  await chart.getByRole("button", { name: "5Y" }).click();
+  await expect(chart).toContainText("Tel Aviv 35");
+  await expect(chart).toContainText("sample data");
+});
+
 test("the compare page puts stocks side by side and keeps them in the address", async ({ page }) => {
   await skipIntro(page);
   await page.goto("/compare/?s=AAPL");

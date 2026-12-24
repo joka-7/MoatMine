@@ -23,7 +23,7 @@ describe("Nav", () => {
     fireEvent.click(bar.getByRole("button", { name: "More" }));
     expect(bar.getByRole("button", { name: "More" }).getAttribute("aria-expanded")).toBe("true");
     expect(bar.getAllByRole("link").map((a) => a.textContent)).toEqual([
-      "News", "Compare", "Risk", "Buy plans", "Targets · PAPI", "Learn", "Risk profile", "Settings",
+      "Markets", "News", "Compare", "Risk", "Buy plans", "Targets · PAPI", "Learn", "Risk profile", "Settings",
       "Dashboard", "Portfolio", "Watchlist", "AI agent",
     ]);
 

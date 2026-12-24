@@ -166,6 +166,8 @@
 "web/src/components/Icon.tsx" = "Inline SVG icons for the menus and the bell"
 "web/src/components/Markdown.tsx" = "AI answers as React elements; never raw HTML"
 "web/src/components/MarketStrip.tsx" = "Today's move of the main markets, through index funds"
+"web/src/components/AreaChart.tsx" = "One line over time, green or red by direction"
+"web/src/lib/markets.ts" = "The indices and currencies of the Markets page, and shekel rates by day"
 "web/src/components/CurrencyNote.tsx" = "Shows the exchange rates behind the dollar totals"
 "web/src/lib/calc/currency.ts" = "Which currency a symbol trades in, and dollar conversion"
 "web/src/lib/data/fx.ts" = "Fetches exchange rates when an amount is not in dollars"

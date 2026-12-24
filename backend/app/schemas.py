@@ -154,6 +154,16 @@ class FxOut(BaseModel):
     rates: dict[str, float]
 
 
+class FxDayOut(BaseModel):
+    as_of: str
+    rates: dict[str, float]
+
+
+class FxHistoryOut(BaseModel):
+    source: str
+    days: list[FxDayOut]
+
+
 class QuoteOut(BaseModel):
     symbol: str
     price: float

@@ -14,7 +14,7 @@ from datetime import UTC, date, datetime
 import httpx
 
 from app.errors import ExchangeRateError
-from app.market.base import FxRates
+from app.market.base import FxDay, FxHistory, FxRates
 from app.market.retry import Sleep, get_with_retry
 from app.market.yahoo import is_tase
 
@@ -25,6 +25,7 @@ CURRENCIES = ("USD", "ILS", "EUR", "GBP")
 
 ECB_URL = "https://www.ecb.europa.eu"
 ECB_DAILY = "/stats/eurofxref/eurofxref-daily.xml"
+ECB_90_DAYS = "/stats/eurofxref/eurofxref-hist-90d.xml"
 MAX_AGE_DAYS = 7  # the bank publishes on working days; its longest holiday gap is shorter than this
 
 
@@ -51,22 +52,37 @@ def convert(amount: float, source: str, target: str, rates: Mapping[str, float])
     return amount if source == target else amount * usd_rate(source, rates) / usd_rate(target, rates)
 
 
-def parse_ecb(xml: str) -> FxRates:
-    """The bank's daily file (units of each currency per euro) as dollars per unit.
+def parse_ecb_days(xml: str) -> list[FxDay]:
+    """The bank's file (units of each currency per euro, by day) as dollars per unit, oldest day first.
 
     Raises:
-        ExchangeRateError: the file isn't in the expected form or lacks a currency the app needs.
+        ExchangeRateError: the file isn't in the expected form or a day lacks a currency the app needs.
     """
     try:
-        cubes = [c.attrib for c in ET.fromstring(xml).iter() if c.tag.endswith("Cube")]
-        as_of = date.fromisoformat(next(c["time"] for c in cubes if "time" in c)).isoformat()
-        per_euro = {"EUR": 1.0, **{c["currency"]: float(c["rate"]) for c in cubes if "currency" in c}}
-        needed = {c: per_euro[c] for c in CURRENCIES}
-    except (ET.ParseError, StopIteration, KeyError, ValueError) as e:
+        dated = [c for c in ET.fromstring(xml).iter() if c.tag.endswith("Cube") and "time" in c.attrib]
+        days = [_day(c.attrib["time"], {r.attrib["currency"]: float(r.attrib["rate"]) for r in c}) for c in dated]
+    except (ET.ParseError, KeyError, ValueError) as e:
         raise ExchangeRateError("The exchange rates could not be read.") from e
-    if not all(math.isfinite(r) and r > 0 for r in needed.values()):
+    if not days:
         raise ExchangeRateError("The exchange rates could not be read.")
-    return {"as_of": as_of, "source": "ecb", "rates": {c: needed[BASE_CURRENCY] / r for c, r in needed.items()}}
+    return sorted(days, key=lambda d: d["as_of"])
+
+
+def _day(as_of: str, per_euro: dict[str, float]) -> FxDay:
+    needed = {c: {"EUR": 1.0, **per_euro}[c] for c in CURRENCIES}
+    if not all(math.isfinite(r) and r > 0 for r in needed.values()):
+        raise ValueError("a rate must be a positive number")
+    return {"as_of": date.fromisoformat(as_of).isoformat(), "rates": {c: needed[BASE_CURRENCY] / r for c, r in needed.items()}}
+
+
+def parse_ecb(xml: str) -> FxRates:
+    """The newest day of the bank's file.
+
+    Raises:
+        ExchangeRateError: as for `parse_ecb_days`.
+    """
+    newest = parse_ecb_days(xml)[-1]
+    return {"as_of": newest["as_of"], "source": "ecb", "rates": newest["rates"]}
 
 
 def _today() -> date:
@@ -99,3 +115,15 @@ class EcbRates:
             return last
         self._last = rates
         return rates
+
+    async def history(self) -> FxHistory:
+        """The rates of each working day in the last 90 days.
+
+        Raises:
+            ExchangeRateError: they can't be read.
+        """
+        try:
+            xml = (await get_with_retry(self._client, ECB_90_DAYS, {}, self._sleep)).text
+        except httpx.HTTPError as e:
+            raise ExchangeRateError("The exchange rates are not available right now. Try again in a few minutes.") from e
+        return {"source": "ecb", "days": parse_ecb_days(xml)}

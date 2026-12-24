@@ -4,10 +4,10 @@ import hashlib
 import math
 import random
 import time
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from app.jsontypes import JSONDict
-from app.market.base import RESOLUTION_SECONDS, Candle, FxRates, NewsItem, Quote
+from app.market.base import RESOLUTION_SECONDS, Candle, FxHistory, FxRates, NewsItem, Quote
 
 _KNOWN = {
     "AAPL": ("Apple Inc.", "Technology", 190.0),
@@ -60,6 +60,9 @@ def _metric_values(symbol: str) -> dict[str, float]:
         "week52_high": round(_base(symbol) * 1.25, 2),
         "week52_low": round(_base(symbol) * 0.75, 2),
     }
+
+
+_FX = {"USD": 1.0, "ILS": 0.27, "EUR": 1.1, "GBP": 1.27}
 
 
 class MockProvider:
@@ -127,7 +130,17 @@ class MockProvider:
 
     async def fx_rates(self) -> FxRates:
         """Made-up rates, fixed so totals stay the same between runs."""
-        return {"as_of": datetime.now(UTC).date().isoformat(), "source": "mock", "rates": {"USD": 1.0, "ILS": 0.27, "EUR": 1.1, "GBP": 1.27}}
+        return {"as_of": datetime.now(UTC).date().isoformat(), "source": "mock", "rates": {**_FX}}
+
+    async def fx_history(self) -> FxHistory:
+        """Made-up waves that end at the sample rates."""
+        today = datetime.now(UTC).date()
+        ages = [a for a in range(90, -1, -1) if a == 0 or (today - timedelta(days=a)).weekday() < 5]
+        return {"source": "mock", "days": [
+            {"as_of": (today - timedelta(days=a)).isoformat(),
+             "rates": {c: r if c == "USD" else r * (1 + 0.03 * math.sin(a / (7 + i))) for i, (c, r) in enumerate(_FX.items())}}
+            for a in ages
+        ]}
 
     async def search(self, query: str) -> list[JSONDict]:
         q = query.upper()

@@ -184,6 +184,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/fx/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Exchange Rate History
+         * @description US dollars per unit of each supported currency, for each published day of the last 90.
+         */
+        get: operations["exchange_rate_history_fx_history_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -1133,6 +1153,22 @@ export interface components {
             /** Score */
             score: number | null;
         };
+        /** FxDayOut */
+        FxDayOut: {
+            /** As Of */
+            as_of: string;
+            /** Rates */
+            rates: {
+                [key: string]: number;
+            };
+        };
+        /** FxHistoryOut */
+        FxHistoryOut: {
+            /** Days */
+            days: components["schemas"]["FxDayOut"][];
+            /** Source */
+            source: string;
+        };
         /** FxOut */
         FxOut: {
             /** As Of */
@@ -1873,6 +1909,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FxOut"];
+                };
+            };
+        };
+    };
+    exchange_rate_history_fx_history_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FxHistoryOut"];
                 };
             };
         };

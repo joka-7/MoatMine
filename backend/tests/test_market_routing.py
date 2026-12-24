@@ -154,6 +154,18 @@ def test_tel_aviv_quotes_and_profiles_come_from_yahoo_and_us_ones_from_finnhub()
     assert finnhub.calls == 1
 
 
+@pytest.mark.parametrize("symbol", ["^GSPC", "^TA125.TA", "TA35.TA"])
+def test_indices_come_from_yahoo_in_points_and_are_never_rescaled(symbol):
+    finnhub = Finnhub(200)
+    yahoo = FakeYahoo(currency="ILA", bars=[{"t": START + DAY, "o": 1000, "h": 1200, "l": 900, "c": 1100, "v": 3}],
+                      info={"currency": "ILA", "regularMarketPrice": 2500, "regularMarketPreviousClose": 2000})
+    p = RoutedProvider(finnhub.provider(), YahooProvider(yahoo))
+    quote = asyncio.run(p.quote(symbol))
+    assert (quote["price"], quote["change_pct"]) == (2500, 25)
+    assert fetch(p, symbol=symbol)[0][0]["c"] == 1100
+    assert finnhub.calls == 0
+
+
 def test_search_adds_tel_aviv_listings_and_survives_a_yahoo_failure():
     quotes = [{"symbol": "TEVA.TA", "longname": "Teva Pharmaceutical"}, {"symbol": "TEVA", "shortname": "Teva NYSE"}]
     p = RoutedProvider(Finnhub().provider(), YahooProvider(FakeYahoo(quotes=quotes)))

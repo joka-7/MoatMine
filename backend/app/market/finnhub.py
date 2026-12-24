@@ -16,7 +16,7 @@ import httpx
 
 from app.errors import MarketDataError
 from app.jsontypes import JSONDict
-from app.market.base import Candle, FxRates, NewsItem, Quote
+from app.market.base import Candle, FxHistory, FxRates, NewsItem, Quote
 from app.market.fx import EcbRates
 from app.market.mock import MockProvider
 from app.market.retry import Sleep, get_with_retry
@@ -64,6 +64,9 @@ class FinnhubProvider:
     async def fx_rates(self) -> FxRates:
         """The European Central Bank's rates; Finnhub's own are not in the free plan."""
         return await self._ecb.latest()
+
+    async def fx_history(self) -> FxHistory:
+        return await self._ecb.history()
 
     async def quote(self, symbol: str) -> Quote:
         d = await self._get("/quote", symbol=symbol)

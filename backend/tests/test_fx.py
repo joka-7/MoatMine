@@ -10,7 +10,7 @@ from app import cache
 from app.db import SessionLocal
 from app.errors import ExchangeRateError
 from app.market import get_provider
-from app.market.fx import EcbRates, convert, currency_of, parse_ecb
+from app.market.fx import EcbRates, convert, currency_of, parse_ecb, parse_ecb_days
 from app.market.mock import MockProvider
 from app.worker import _alerts_for_user
 from tests.conftest import auth
@@ -34,6 +34,13 @@ def test_parse_ecb_turns_units_per_euro_into_dollars_per_unit():
     out = parse_ecb(_ecb())
     assert (out["as_of"], out["source"]) == ("2026-12-23", "ecb")
     assert out["rates"] == pytest.approx({"USD": 1.0, "ILS": 0.3, "EUR": 1.2, "GBP": 1.5})
+
+
+def test_parse_ecb_days_orders_a_history_file_oldest_first():
+    older = "<Cube time='2026-12-22'><Cube currency='USD' rate='1.0'/><Cube currency='GBP' rate='0.8'/><Cube currency='ILS' rate='4.0'/></Cube>"
+    days = parse_ecb_days(_ecb().replace("</Cube></Cube>", f"</Cube>{older}</Cube>"))
+    assert [d["as_of"] for d in days] == ["2026-12-22", "2026-12-23"]
+    assert [d["rates"]["ILS"] for d in days] == pytest.approx([0.25, 0.3])
 
 
 @pytest.mark.parametrize("xml", [
@@ -75,6 +82,25 @@ def test_ecb_rates_reuses_the_last_rates_for_a_week_only(today, usable):
             asyncio.run(twice())
 
 
+def test_ecb_history_reads_the_90_day_file_and_says_when_it_cannot():
+    asked: list[str] = []
+
+    def reply(request: httpx.Request) -> httpx.Response:
+        asked.append(request.url.path)
+        return httpx.Response(200, text=_ecb()) if len(asked) == 1 else httpx.Response(404)
+
+    source = EcbRates(httpx.MockTransport(reply), _no_sleep)
+
+    async def run():
+        out = await source.history()
+        with pytest.raises(ExchangeRateError, match="not available"):
+            await source.history()
+        return out
+
+    assert [d["as_of"] for d in asyncio.run(run())["days"]] == ["2026-12-23"]
+    assert asked[0].endswith("eurofxref-hist-90d.xml")
+
+
 def test_ecb_rates_fails_when_it_never_had_any():
     source = EcbRates(httpx.MockTransport(lambda _: httpx.Response(500)), _no_sleep)
     with pytest.raises(ExchangeRateError):
@@ -101,6 +127,12 @@ def test_accounts_take_only_supported_currencies(client):
 def test_fx_endpoint_labels_sample_rates(client):
     out = client.get("/fx", headers=auth("fx-rates")).json()
     assert out["source"] == "mock" and out["rates"]["ILS"] == ILS
+
+
+def test_fx_history_endpoint_ends_at_the_current_sample_rates(client):
+    out = client.get("/fx/history", headers=auth("fx-rates")).json()
+    assert out["source"] == "mock" and len(out["days"]) > 60
+    assert out["days"][-1]["rates"] == client.get("/fx", headers=auth("fx-rates")).json()["rates"]
 
 
 def test_portfolio_and_history_add_shekels_up_in_dollars(client):

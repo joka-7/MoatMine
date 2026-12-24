@@ -38,6 +38,18 @@ class FxRates(TypedDict):
     rates: dict[str, float]
 
 
+class FxDay(TypedDict):
+    as_of: str
+    rates: dict[str, float]
+
+
+class FxHistory(TypedDict):
+    """Rates by day, oldest first, each as US dollars per one unit of the currency."""
+
+    source: str
+    days: list[FxDay]
+
+
 # resolution: "1", "5", "15", "60" (minutes), "D", "W", "M"
 RESOLUTION_SECONDS = {"1": 60, "5": 300, "15": 900, "30": 1800, "60": 3600, "D": 86400, "W": 604800, "M": 2592000}
 
@@ -59,6 +71,9 @@ class MarketProvider(Protocol):
 
     async def fx_rates(self) -> FxRates: ...
     # US dollars per unit of each currency the app supports; raises ExchangeRateError when unavailable
+
+    async def fx_history(self) -> FxHistory: ...
+    # the same for each published day of about the last 90; raises ExchangeRateError when unavailable
 
     # --- company & research data (all return None / [] when the plan doesn't include it) ---
 
