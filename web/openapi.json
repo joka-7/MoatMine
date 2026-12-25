@@ -49,6 +49,7 @@
           },
           "currency": {
             "default": "USD",
+            "maxLength": 3,
             "title": "Currency",
             "type": "string"
           },
@@ -80,6 +81,7 @@
           },
           "currency": {
             "default": "USD",
+            "maxLength": 3,
             "title": "Currency",
             "type": "string"
           },
@@ -200,6 +202,7 @@
             "items": {
               "$ref": "#/components/schemas/ChatMessage"
             },
+            "maxItems": 100,
             "minItems": 1,
             "title": "Messages",
             "type": "array"
@@ -230,6 +233,7 @@
       "ChatMessage": {
         "properties": {
           "content": {
+            "maxLength": 20000,
             "title": "Content",
             "type": "string"
           },
@@ -477,6 +481,74 @@
         "title": "CheckSafetyOut",
         "type": "object"
       },
+      "FxDayOut": {
+        "properties": {
+          "as_of": {
+            "title": "As Of",
+            "type": "string"
+          },
+          "rates": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "title": "Rates",
+            "type": "object"
+          }
+        },
+        "required": [
+          "as_of",
+          "rates"
+        ],
+        "title": "FxDayOut",
+        "type": "object"
+      },
+      "FxHistoryOut": {
+        "properties": {
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/FxDayOut"
+            },
+            "title": "Days",
+            "type": "array"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "days"
+        ],
+        "title": "FxHistoryOut",
+        "type": "object"
+      },
+      "FxOut": {
+        "properties": {
+          "as_of": {
+            "title": "As Of",
+            "type": "string"
+          },
+          "rates": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "title": "Rates",
+            "type": "object"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "as_of",
+          "source",
+          "rates"
+        ],
+        "title": "FxOut",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -645,6 +717,7 @@
         "properties": {
           "body": {
             "default": "",
+            "maxLength": 20000,
             "title": "Body",
             "type": "string"
           },
@@ -667,6 +740,7 @@
           },
           "url": {
             "default": "",
+            "maxLength": 1000,
             "title": "Url",
             "type": "string"
           }
@@ -681,6 +755,7 @@
         "properties": {
           "body": {
             "default": "",
+            "maxLength": 20000,
             "title": "Body",
             "type": "string"
           },
@@ -716,6 +791,7 @@
           },
           "url": {
             "default": "",
+            "maxLength": 1000,
             "title": "Url",
             "type": "string"
           }
@@ -1146,6 +1222,7 @@
           },
           "intent_note": {
             "default": "",
+            "maxLength": 500,
             "title": "Intent Note",
             "type": "string"
           },
@@ -1257,6 +1334,7 @@
           "symbol": {
             "anyOf": [
               {
+                "maxLength": 16,
                 "type": "string"
               },
               {
@@ -1326,6 +1404,7 @@
           },
           "intent_note": {
             "default": "",
+            "maxLength": 500,
             "title": "Intent Note",
             "type": "string"
           },
@@ -1437,6 +1516,7 @@
           "symbol": {
             "anyOf": [
               {
+                "maxLength": 16,
                 "type": "string"
               },
               {
@@ -1519,6 +1599,7 @@
           },
           "note": {
             "default": "",
+            "maxLength": 500,
             "title": "Note",
             "type": "string"
           },
@@ -1565,6 +1646,7 @@
           },
           "note": {
             "default": "",
+            "maxLength": 500,
             "title": "Note",
             "type": "string"
           },
@@ -2096,6 +2178,60 @@
         "summary": "Read All",
         "tags": [
           "targets"
+        ]
+      }
+    },
+    "/fx": {
+      "get": {
+        "description": "US dollars per unit of each supported currency, for totals worked out on the device.",
+        "operationId": "exchange_rates_fx_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FxOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Exchange Rates",
+        "tags": [
+          "news"
+        ]
+      }
+    },
+    "/fx/history": {
+      "get": {
+        "description": "US dollars per unit of each supported currency, for each published day of the last 90.",
+        "operationId": "exchange_rate_history_fx_history_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FxHistoryOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Exchange Rate History",
+        "tags": [
+          "news"
         ]
       }
     },
@@ -3039,6 +3175,7 @@
             "name": "q",
             "required": true,
             "schema": {
+              "maxLength": 80,
               "minLength": 1,
               "title": "Q",
               "type": "string"

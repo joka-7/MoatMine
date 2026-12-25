@@ -48,8 +48,12 @@ Operating it (health checks, rollbacks, backups, `FERNET_KEY` rotation, outages)
 | **Stress tests** | Today's holdings replayed through the dot-com crash, 2008, 2011, Q4 2018, COVID and 2022, plus 10/20/35% market falls, against the user's loss limit |
 | Accounts & portfolio | Accounts with cash, holdings, live P/L, weights, day change, allocation donut, value-over-time chart |
 | **Real vs paper** | Paper (practice) accounts are a separate book. Real-money totals, risk, stress tests, alerts and position-size checks never include paper money. The dashboard, Portfolio and Risk pages have a Real money / Paper toggle, and the agent's portfolio tools take `mode: real \| paper` |
-| Watchlist | Symbols with notes and price alerts (above / below) |
-| Stock page | Candles or line chart, 1D–5Y ranges, SMA20/50 and volume overlays, zoom in/out/fit plus wheel and drag |
+| Watchlist | Symbols with notes and price alerts (above / below), editable in place |
+| Your dashboard | Choose which blocks to show and in what order: summary, market today, value chart, allocation, holdings, targets, news. Kept in the browser |
+| Markets | The dollar, euro and pound against the shekel (European Central Bank, 90 days) and the main indices, Tel Aviv 35 and 125 included (Yahoo), with a chart for each |
+| Compare | Up to four stocks side by side: price change on one chart, and safety, value, risk and quality figures with the better one highlighted |
+| Before you decide | On each stock: a short list of points for and against, held up against your own rules and what you already hold. Facts, not a recommendation |
+| Stock page | Candles or line chart, 1D–5Y ranges, SMA20/50 and volume overlays, zoom in/out/fit plus wheel and drag, your average cost as a line, and another stock overlaid in % |
 | Ratios | Valuation, profitability and health ratios from the provider; return, volatility, max drawdown, Sharpe, Sortino, RSI and SMA computed from candles, with a selectable lookback |
 | Company info | Description, sector, industry, employees, CEO, IPO, website, market cap |
 | Earnings & dividends | EPS actual vs estimate with surprise %, dividend history chart, stock splits |
@@ -58,23 +62,26 @@ Operating it (health checks, rollbacks, backups, `FERNET_KEY` rotation, outages)
 | Valuation indicators | PEG, earnings yield, FCF yield, P/FCF, P/B, dividend yield, payout ratio, EV/EBITDA, net debt/EBITDA |
 | Bad times | How the stock did in the dot-com crash, 2008, 2011, Q4 2018, COVID and 2022 vs SPY (or any benchmark): fall, time to recover, downside capture, and its own worst drawdowns |
 | Quality scores | Piotroski F-score with all 9 checks, and Altman Z-score with its zone |
-| News | Per-stock news by date window, an AI digest with sentiment (fast model, cached 1h), and a dashboard feed across holdings and watchlist |
+| News | Per-stock news by date window, an AI digest with sentiment (fast model, cached 1h), a dashboard feed across holdings and watchlist, and a News page with search and a stock filter |
 | My info | Your own notes, thesis, news and links per stock |
 | **PAPI / MAMI targets** | **P**rofit %, **A**mount (value), **P**eriod (days held), **I**ntent (category plus risk as annualised volatility %). Each has a target and **MA**x/**MI**n bounds. Scope is one symbol or the whole portfolio. Shown as live range bars. |
 | Alerts | A daily alert pass (each trading day, just after the US market opens) (`app/worker.py`) evaluates targets, watch prices, concentration and the loss limit, and writes de-duplicated alerts (bell menu) |
-| AI agent | Tool-using chat through **[ModelDispatcher](https://github.com/joka-7/ModelDispatcher)**, bound to the user's risk profile. Read tools: `get_portfolio`, `get_quote`, `get_ratios`, `get_news`, `get_company`, `get_earnings`, `get_analysts`, `get_dividends`, `get_valuation`, `get_bad_times`, `get_risk_profile`, `get_safety_score`, `safety_check`, `get_portfolio_risk`, `get_stress_test`, `get_news_feed`, `get_targets_status`, `get_watchlist`, `get_notes`. Write tools (`add_to_watchlist`, `save_note`) act only on a symbol the user named in their own message |
+| AI agent | Tool-using chat through **[ModelDispatcher](https://github.com/joka-7/ModelDispatcher)**, bound to the user's risk profile. Read tools: `get_portfolio`, `get_quote`, `get_ratios`, `get_news`, `get_company`, `get_earnings`, `get_analysts`, `get_dividends`, `get_valuation`, `get_bad_times`, `get_risk_profile`, `get_safety_score`, `safety_check`, `get_portfolio_risk`, `get_stress_test`, `get_news_feed`, `get_targets_status`, `get_watchlist`, `get_notes`. Write tools (`add_to_watchlist`, `save_note`) act only on a symbol the user named in their own message. Conversations are kept in the browser until sign-out |
 | AI settings | ModelDispatcher's shared `<ModelPicker>`: providers in fallback order, a model each, pooled keys (encrypted server-side), a favorite free AI app (`<AskExternallyButton>` / `<PasteExternalReply>` in chat), plus an **external agent** at any OpenAI-compatible base URL |
 | MCP | `/mcp/` exposes the read tools to Claude Desktop, Claude Code or any MCP client, using per-user revocable tokens. The write tools aren't served |
 
 ### AI via ModelDispatcher (`backend/app/ai/dispatcher.py`)
 
 All AI calls (chat, news digest, safety analyzer) go through `model-dispatcher` (PyPI) and the web
-uses `modeldispatcher-react-ui` / `modeldispatcher-browser-agent` (npm), both 0.6.7.
+uses `modeldispatcher-react-ui` / `modeldispatcher-browser-agent` (npm), all 0.7.3.
 
 - Per request the backend builds a provider registry from the user's AI settings plus any vendor the
   server has a key for (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`, `GROQ_API_KEY`).
 - `auto`: ModelDispatcher triages the question and routes cheapest-capable first, falling back across
   vendors and across a user's pooled keys. A vendor id pins that vendor; `external` uses the user's agent.
+- Models when only the server's key is used: `claude-sonnet-5-6`, `gpt-6-luna`, `gemini-3.5-flash-lite` and
+  `openai/gpt-oss-120b` (`VENDORS`). A saved model its vendor shut down is replaced (`REPLACED_MODELS`; on the
+  device, the closest model the key offers).
 - The user's own key always wins over the server key for the same vendor.
 - Per-user quotas (`AI_REQUESTS_PER_MIN`, `AI_TOKENS_PER_MIN`, `AI_TOKENS_PER_DAY`); when the shared
   key runs out the API returns ModelDispatcher's handoff and the chat links to AI settings.
@@ -169,6 +176,7 @@ The API checks every request's Firebase ID token against Google's public keys, f
   - Free Finnhub gives quotes, news, ratios, earnings, recommendations and splits.
   - `/stock/candle` may need a paid plan. With `YAHOO_ENABLED=true`, daily, weekly and monthly charts then use Yahoo's end-of-day bars back to the 1990s (labelled `finnhub+yahoo…`, real prices). One fetch per symbol is cached for 6 hours, and the 1D/5D/1M intraday charts still fall back to sample data. Without Yahoo, charts fall back to sample data. Every result built on sample bars (safety score, portfolio risk, stress tests, bad-times history, holdings value chart, price ratios) is labelled `mock-fallback`, and target alerts treat the volatility as unknown instead of using sample prices.
 - `YAHOO_ENABLED` (the blueprint sets `true`). Yahoo Finance through `yfinance`, free and with no key: daily price history, about four years of annual statements (Moat grade, Piotroski, Altman, valuation), company descriptions, dividends, splits, analyst price targets, and Tel Aviv listings (`TEVA.TA`) in search, quotes, charts and the portfolio, with prices converted from agorot to shekels. Yahoo's terms allow personal use only, and it publishes no quota; `yfinance` reads Yahoo's public pages, so a change on Yahoo's side can break it until `yfinance` is updated. Every failure falls back to Finnhub or to labelled sample data. Without Yahoo, statements, descriptions, price targets and dividend history need a paid Finnhub plan.
+- Exchange rates need no setting: with Finnhub on, totals that mix currencies use the European Central Bank's daily reference rates (free, no key); sample data uses fixed, labelled sample rates.
 - `FERNET_KEY`
 - `FIREBASE_PROJECT_ID` (the blueprint sets `AUTH_MODE=firebase`)
 - `ALLOWED_EMAILS`: comma-separated emails that may use the app, matched without regard to case against the token's verified email. The API refuses to start without it; `ALLOW_ANY_USER=true` instead lets every Firebase account in. To add or remove someone, edit the variable and redeploy. This sits on top of turning off sign-ups in Firebase (Authentication → Settings → User actions), which stops strangers from creating accounts at all.

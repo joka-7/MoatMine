@@ -8,6 +8,7 @@ from typing import Any
 import pytest
 
 from app.analytics import annual_volatility_pct
+from app.errors import ExchangeRateError
 from app.models import Account, Holding, Target
 from app.portfolio import build_snapshot, held_value_by_day
 from app.safety.check import Book, Candidate, Rules, check_buy, loss_limit_breach, portfolio_breaches
@@ -28,7 +29,14 @@ def test_check_bound(case: dict[str, Any]) -> None:
 def test_build_snapshot(case: dict[str, Any]) -> None:
     accounts = [Account(**a) for a in case["accounts"]]
     holdings = [Holding(**{**h, "opened_at": datetime.fromisoformat(h["opened_at"])}) for h in case["holdings"]]
-    assert build_snapshot(case["mode"], accounts, holdings, case["quotes"]) == case["expect"]
+    assert build_snapshot(case["mode"], accounts, holdings, case["quotes"], case.get("fx")) == case["expect"]
+
+
+@pytest.mark.parametrize("case", VECTORS["snapshotErrors"], ids=lambda c: c["name"])
+def test_build_snapshot_refuses_a_missing_rate(case: dict[str, Any]) -> None:
+    holdings = [Holding(**{**h, "opened_at": datetime.fromisoformat(h["opened_at"])}) for h in case["holdings"]]
+    with pytest.raises(ExchangeRateError, match=case["expect"]):
+        build_snapshot(case["mode"], [Account(**a) for a in case["accounts"]], holdings, case["quotes"], case["fx"])
 
 
 @pytest.mark.parametrize("case", VECTORS["evaluate"], ids=lambda c: c["name"])

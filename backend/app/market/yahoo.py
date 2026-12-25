@@ -26,6 +26,7 @@ T = TypeVar("T")
 
 # Yahoo quotes some exchanges in a minor unit; the app shows the major one
 SUBUNITS = {"ILA": ("ILS", 0.01), "GBp": ("GBP", 0.01), "ZAc": ("ZAR", 0.01)}
+RECENT_DAYS = 10  # spans the longest holiday closure, so there are two closes to compare
 M = 1_000_000  # Yahoo returns raw currency units; the app works in millions
 
 
@@ -36,6 +37,18 @@ class YahooError(MarketDataError):
 def is_tase(symbol: str) -> bool:
     """Whether `symbol` is a Tel Aviv Stock Exchange listing in Yahoo's notation (e.g. TEVA.TA)."""
     return symbol.upper().endswith(".TA")
+
+
+def is_index(symbol: str) -> bool:
+    """Whether `symbol` is a market index in Yahoo's notation; its values are points, not money."""
+    return symbol.startswith("^") or symbol.upper() == "TA35.TA"
+
+
+def _major_unit(symbol: str, currency: str | None) -> tuple[str | None, float]:
+    """The currency to show prices of `symbol` in, and the factor that converts Yahoo's prices to it."""
+    if currency is None or is_index(symbol):
+        return currency, 1.0
+    return SUBUNITS.get(currency, (currency, 1.0))
 
 
 @dataclass(frozen=True)
@@ -214,6 +227,8 @@ class YahooProvider:
 
     def __init__(self, client: YahooClient | None = None):
         self._client: YahooClient = client or YFinanceClient()
+        self._opening = asyncio.Lock()
+        self._opened = False
 
     async def _call(self, fn: Callable[..., T], *args: object) -> T:
         """Run a blocking client call in a thread; any failure becomes a YahooError for the router."""
@@ -224,6 +239,13 @@ class YahooProvider:
 
     async def fresh_info(self, symbol: str) -> JSONDict:
         """Yahoo's summary of `symbol` (price, profile, ratios), read now."""
+        if not self._opened:
+            # yfinance signs in to Yahoo on its first call; several at once spoil each other's sign-in
+            async with self._opening:
+                if not self._opened:
+                    info = await self._call(self._client.info, symbol)
+                    self._opened = _num(info.get("regularMarketPrice")) is not None
+                    return info
         return await self._call(self._client.info, symbol)
 
     async def _info(self, symbol: str, fresh: bool = False) -> tuple[JSONDict, str | None, float]:
@@ -231,14 +253,19 @@ class YahooProvider:
         the factor that converts its prices to it."""
         info = await (self.fresh_info(symbol) if fresh else _cached_info(self, symbol))
         currency = info.get("currency")
-        major, factor = SUBUNITS.get(currency, (currency, 1.0)) if isinstance(currency, str) else (None, 1.0)
+        major, factor = _major_unit(symbol, currency if isinstance(currency, str) else None)
         return info, major, factor
 
     async def quote(self, symbol: str) -> Quote:
+        """The current price; when Yahoo withholds its summary, the last daily close (`ts` says from when).
+
+        Raises:
+            MarketDataError: Yahoo has neither.
+        """
         info, _, factor = await self._info(symbol, fresh=True)
         price = _num(info.get("regularMarketPrice")) or _num(info.get("currentPrice"))
         if not price:
-            raise MarketDataError(f"no price for {symbol}")
+            return await self._last_close(symbol)
         prev = _num(info.get("regularMarketPreviousClose")) or _num(info.get("previousClose")) or price
         when = _num(info.get("regularMarketTime"))
         return {
@@ -250,12 +277,28 @@ class YahooProvider:
             "ts": int(when) if when else int(datetime.now(UTC).timestamp()),
         }
 
+    async def _last_close(self, symbol: str) -> Quote:
+        now = int(datetime.now(UTC).timestamp())
+        history = await self._call(self._client.daily, symbol, *(datetime.fromtimestamp(t, UTC).date() for t in (now - RECENT_DAYS * 86400, now)))
+        if not history.bars:
+            raise MarketDataError(f"no price for {symbol}")
+        _, factor = _major_unit(symbol, history.currency)
+        last, before = history.bars[-1], history.bars[-2] if len(history.bars) > 1 else history.bars[-1]
+        return {
+            "symbol": symbol,
+            "price": round(last["c"] * factor, 4),
+            "change": round((last["c"] - before["c"]) * factor, 4),
+            "change_pct": round((last["c"] / before["c"] - 1) * 100, 4) if before["c"] else 0.0,
+            "prev_close": round(before["c"] * factor, 4),
+            "ts": last["t"],
+        }
+
     async def daily_candles(self, symbol: str, start: int, end: int) -> list[Candle]:
         """Daily bars between `start` and `end` (unix seconds), oldest first, in the major currency unit."""
         first = datetime.fromtimestamp(start, UTC).date()
         last = datetime.fromtimestamp(end, UTC).date()
         history = await self._call(self._client.daily, symbol, first, last)
-        _, factor = SUBUNITS.get(history.currency or "", ("", 1.0))
+        _, factor = _major_unit(symbol, history.currency)
         return [
             {"t": b["t"], "o": b["o"] * factor, "h": b["h"] * factor, "l": b["l"] * factor, "c": b["c"] * factor, "v": b["v"]}
             for b in history.bars if start <= b["t"] <= end

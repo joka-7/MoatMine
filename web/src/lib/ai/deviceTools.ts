@@ -71,10 +71,10 @@ async function newsFeed(): Promise<unknown> {
 
 const TOOLS: readonly ToolDef[] = [
   {
-    spec: { name: "get_portfolio", description: "User's accounts, holdings with P/L and weights, and totals for the real-money or the paper book.", parameters: modeParam() },
+    spec: { name: "get_portfolio", description: "User's accounts, holdings with P/L and weights, and totals for the real-money or the paper book. Price and average cost are in the holding's own currency; values, cost, P/L and totals are in US dollars.", parameters: modeParam() },
     run: (a) => getPortfolio(modeOf(a), modeOf(a) === LOCAL_BOOK),
   },
-  { spec: { name: "get_quote", description: "Latest quote for a symbol.", parameters: symbolParam() }, run: (a) => api(stock(a, "quote")) },
+  { spec: { name: "get_quote", description: "Latest quote for a symbol, in its own currency (shekels for .TA symbols, else US dollars).", parameters: symbolParam() }, run: (a) => api(stock(a, "quote")) },
   {
     spec: { name: "get_ratios", description: "Fundamental ratios (P/E, ROE, margins…) and 1-year price/risk stats (volatility, drawdown, Sharpe, RSI).", parameters: symbolParam() },
     run: (a) => api(stock(a, "ratios")),
@@ -159,7 +159,7 @@ const TOOLS: readonly ToolDef[] = [
       description: "Check a proposed buy against the user's risk rules: pass / warn / block with each rule's result. Run this before discussing any buy.",
       parameters: {
         type: "object",
-        properties: { symbol: { type: "string" }, amount: { type: "number", description: "money to invest" }, ...MODE_PROP },
+        properties: { symbol: { type: "string" }, amount: { type: "number", description: "money to invest, in US dollars" }, ...MODE_PROP },
         required: ["symbol", "amount"],
       },
     },

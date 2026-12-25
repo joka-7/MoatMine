@@ -6,7 +6,9 @@ import { FeedItem } from "@/lib/api";
 import { date } from "@/lib/format";
 import { webUrl } from "@/lib/safeUrl";
 import { useI18n, type MessageKey } from "@/lib/i18n";
-import { useApi } from "@/lib/useApi";
+import { newsFeed } from "@/lib/data/news";
+import { useLocalMode } from "@/lib/localMode";
+import { useLoader } from "@/lib/useLoader";
 
 const SCOPES: readonly (readonly ["all" | "held" | "watched", MessageKey])[] = [
   ["all", "dashboard.news.all"],
@@ -14,11 +16,14 @@ const SCOPES: readonly (readonly ["all" | "held" | "watched", MessageKey])[] = [
   ["watched", "dashboard.news.watched"],
 ];
 
+const SHOWN = 6; // the dashboard shows the latest few; the News page has them all
+
 export default function NewsFeed() {
   const { t, lang } = useI18n();
   const [days, setDays] = useState(7);
   const [scope, setScope] = useState<"all" | "held" | "watched">("all");
-  const { data } = useApi<FeedItem[]>(`/news/feed?days=${days}`);
+  const { on: local, ready } = useLocalMode();
+  const { data, error } = useLoader<FeedItem[]>(ready ? () => newsFeed(days, local) : null, `news:${days}:${local}`, { refreshMs: 10 * 60_000 });
   const items = (data ?? []).filter((n) => scope === "all" || (scope === "held" ? n.held : !n.held));
 
   return (
@@ -36,9 +41,9 @@ export default function NewsFeed() {
           </select>
         </div>
       </div>
-      <ul style={{ maxHeight: 420, overflowY: "auto" }}>
-        {items.map((n, i) => (
-          <li key={i} style={{ display: "flex", gap: 10, alignItems: "baseline" }}>
+      <ul>
+        {items.slice(0, SHOWN).map((n) => (
+          <li key={`${n.symbol}|${n.url || n.headline}`} style={{ display: "flex", gap: 10, alignItems: "baseline" }}>
             <Link href={`/stock?s=${n.symbol}&tab=news`} className="sym" style={{ minWidth: 56, color: n.held ? "var(--accent)" : "var(--muted)" }}>{n.symbol}</Link>
             <a href={webUrl(n.url)} target="_blank" rel="noreferrer" style={{ flex: 1 }}>
               <div className="h">{n.headline}</div>
@@ -47,6 +52,8 @@ export default function NewsFeed() {
           </li>
         ))}
       </ul>
+      {error && <div className="err">{t("news.failed", { error })}</div>}
+      {items.length > SHOWN && <Link href="/news" className="btn" style={{ display: "inline-block", marginTop: 12 }}>{t("news.pageTitle")} →</Link>}
       {data && !items.length && <div className="empty">{t("dashboard.news.empty")}</div>}
     </div>
   );

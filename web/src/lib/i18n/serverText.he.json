@@ -130,6 +130,8 @@
   "executed": "בוצעה",
   "cancelled": "בוטלה",
   "That account no longer exists.": "החשבון הזה כבר לא קיים.",
+  "That position no longer exists.": "הפוזיציה הזו כבר לא קיימת.",
+  "That watchlist entry no longer exists.": "הפריט הזה כבר לא ברשימת המעקב.",
   "Paper accounts are not available while your data is kept on this device.": "חשבונות תרגול אינם זמינים כל עוד הנתונים שלכם נשמרים במכשיר הזה.",
   "A target needs a name.": "ליעד חייב להיות שם.",
   "Sign in to continue.": "התחברו כדי להמשיך.",
@@ -213,9 +215,15 @@
   "Denmark": "דנמרק",
   "Japan": "יפן",
   "China": "סין",
-  "Israel": "ישראל"
+  "Israel": "ישראל",
+  "The exchange rates could not be read.": "לא הצלחנו לקרוא את שערי המטבע.",
+  "The exchange rates are not available right now. Try again in a few minutes.": "שערי המטבע לא זמינים כרגע. נסו שוב בעוד כמה דקות."
  },
  "patterns": [
+  {
+   "en": "No exchange rate for {} right now, so amounts can't be added up.",
+   "he": "אין כרגע שער חליפין ל-{1}, ולכן אי אפשר לסכם את הסכומים."
+  },
   {
    "en": "Penny stock (price under ${n})",
    "he": "מניית פֶּני (מחיר מתחת ל-${1})"

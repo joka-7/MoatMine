@@ -18,13 +18,13 @@ describe("Nav", () => {
   it("puts four main pages and a More button in the phone bar, with the rest behind More", () => {
     render(<Nav />);
     const bar = within(tabBar());
-    expect(bar.getAllByRole("link").map((a) => a.textContent)).toEqual(["Dashboard", "Portfolio", "Watchlist", "Risk"]);
+    expect(bar.getAllByRole("link").map((a) => a.textContent)).toEqual(["Dashboard", "Portfolio", "Watchlist", "AI agent"]);
 
     fireEvent.click(bar.getByRole("button", { name: "More" }));
     expect(bar.getByRole("button", { name: "More" }).getAttribute("aria-expanded")).toBe("true");
     expect(bar.getAllByRole("link").map((a) => a.textContent)).toEqual([
-      "Buy plans", "Targets · PAPI", "AI agent", "Learn", "Risk profile", "Settings",
-      "Dashboard", "Portfolio", "Watchlist", "Risk",
+      "Markets", "News", "Compare", "Risk", "Buy plans", "Targets · PAPI", "Learn", "Risk profile", "Settings",
+      "Dashboard", "Portfolio", "Watchlist", "AI agent",
     ]);
 
     fireEvent.keyDown(window, { key: "Escape" });

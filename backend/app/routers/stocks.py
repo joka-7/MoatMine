@@ -1,4 +1,5 @@
 import asyncio
+import re
 import time
 from collections.abc import Sequence
 from typing import Literal
@@ -12,13 +13,13 @@ from app.crises import bad_times
 from app.db import get_db
 from app.jsontypes import JSONDict
 from app.market import get_provider
-from app.market.base import RESOLUTION_SECONDS, Candle, MarketProvider, NewsItem, Quote
+from app.market.base import RESOLUTION_SECONDS, Candle, FxHistory, FxRates, MarketProvider, NewsItem, Quote
 from app.market.sources import source_label, track_sources
 from app.models import StockNote
 from app.ratelimit import rate_limited
 from app.research import news_feed, news_summary, valuation
 from app.research import ratios as research_ratios
-from app.schemas import CandleOut, NoteIn, NoteOut, QuoteOut, RatiosOut
+from app.schemas import CandleOut, FxHistoryOut, FxOut, NoteIn, NoteOut, QuoteOut, RatiosOut
 from app.valuation import Assumptions
 
 # every market-data route spends the server's provider quota: signed-in users only, rate-limited
@@ -28,17 +29,30 @@ feed_router = APIRouter(tags=["news"], dependencies=[Depends(rate_limited("marke
 MAX_CANDLES = 10_000  # a year of hourly bars; bounds the work one request can ask for
 
 
+# letters, digits and the punctuation tickers use: BRK.B, TEVA.TA, BTC-USD, ^GSPC, EURUSD=X, BINANCE:BTCUSDT
+_TICKER = re.compile(r"[A-Z0-9.^=:\-]{1,24}")
+
+
 def _sym(symbol: str) -> str:
-    return symbol.strip().upper()
+    """The ticker in upper case.
+
+    Raises:
+        HTTPException: 422 when it can't be a ticker, so arbitrary text never reaches a provider's URL.
+    """
+    sym = symbol.strip().upper()
+    if not _TICKER.fullmatch(sym):
+        raise HTTPException(422, "not a valid symbol")
+    return sym
 
 
 @router.get("/search")
-async def search(q: str = Query(min_length=1), provider: MarketProvider = Depends(get_provider)) -> list[JSONDict]:
+async def search(q: str = Query(min_length=1, max_length=80), provider: MarketProvider = Depends(get_provider)) -> list[JSONDict]:
     return await provider.search(q)
 
 
 @router.get("/{symbol}/quote", response_model=QuoteOut)
-async def quote(symbol: str, provider: MarketProvider = Depends(get_provider)) -> Quote:
+async def quote(symbol: str, response: Response, provider: MarketProvider = Depends(get_provider)) -> Quote:
+    response.headers["X-Data-Source"] = provider.name
     return await provider.quote(_sym(symbol))
 
 
@@ -170,6 +184,18 @@ async def summarize_news(
 ) -> JSONDict:
     """AI digest of recent headlines with a sentiment label (fast model, cached 1h)."""
     return await news_summary(db, user, provider, _sym(symbol), days, language)
+
+
+@feed_router.get("/fx", response_model=FxOut)
+async def exchange_rates(provider: MarketProvider = Depends(get_provider)) -> FxRates:
+    """US dollars per unit of each supported currency, for totals worked out on the device."""
+    return await provider.fx_rates()
+
+
+@feed_router.get("/fx/history", response_model=FxHistoryOut)
+async def exchange_rate_history(provider: MarketProvider = Depends(get_provider)) -> FxHistory:
+    """US dollars per unit of each supported currency, for each published day of the last 90."""
+    return await provider.fx_history()
 
 
 @feed_router.get("/news/feed")

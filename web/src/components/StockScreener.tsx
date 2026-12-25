@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useMemo, useRef, useState } from "react";
 import { addWatch } from "@/lib/data/watchlist";
 import { isSampleData } from "@/lib/dataSource";
+import { currencyOf } from "@/lib/calc/currency";
 import { money, pct, share, tone } from "@/lib/format";
 import { useI18n, type MessageKey } from "@/lib/i18n";
 import { candidates, matches, NO_FILTERS, PRESETS, sortRows, type Filters, type MetricRow, type PerfWindow, type SortKey } from "@/lib/screener/filter";
@@ -312,7 +313,7 @@ export default function StockScreener({ watched, onAdded }: { watched: ReadonlyS
                       <Link className="sym" href={`/stock?s=${r.symbol}`}>{r.symbol}</Link>
                       <span className="sub">{u?.name}</span>
                     </div>
-                    <b className="num">{money(r.price)}</b>
+                    <b className="num">{money(r.price, currencyOf(r.symbol))}</b>
                   </header>
                   {u && <p className="sub scr-where">{ts(u.sector)} · {ts(u.country)}</p>}
                   <div className="scr-stats">

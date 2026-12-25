@@ -3,6 +3,8 @@ from typing import Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from app.market.fx import BASE_CURRENCY, CURRENCIES
+
 
 class _Sym(BaseModel):
     @field_validator("symbol", check_fields=False)
@@ -11,10 +13,10 @@ class _Sym(BaseModel):
         return v.strip().upper() if v else v
 
 
-class AccountIn(BaseModel):
+class _Account(BaseModel):
     name: str = Field(min_length=1, max_length=120)
     broker: str = Field("manual", max_length=60)  # "paper" makes it a practice account (a separate book)
-    currency: str = "USD"
+    currency: str = Field(BASE_CURRENCY, max_length=3)
     cash: float = 0.0
 
     @field_validator("broker")
@@ -24,7 +26,17 @@ class AccountIn(BaseModel):
         return v.strip().lower() or "manual"
 
 
-class AccountOut(AccountIn):
+class AccountIn(_Account):
+    @field_validator("currency")
+    @classmethod
+    def _supported_currency(cls, v: str) -> str:
+        code = v.strip().upper()
+        if code not in CURRENCIES:
+            raise ValueError(f"currency must be one of {', '.join(CURRENCIES)}")
+        return code
+
+
+class AccountOut(_Account):
     model_config = ConfigDict(from_attributes=True)
     id: int
 
@@ -45,7 +57,7 @@ class HoldingUpdate(BaseModel):
 
 class WatchIn(_Sym):
     symbol: str = Field(min_length=1, max_length=16)
-    note: str = ""
+    note: str = Field("", max_length=500)
     alert_above: float | None = None
     alert_below: float | None = None
 
@@ -58,8 +70,8 @@ class WatchOut(WatchIn):
 class NoteIn(BaseModel):
     kind: Literal["note", "news", "thesis", "link"] = "note"
     title: str = Field(min_length=1, max_length=200)
-    body: str = ""
-    url: str = ""
+    body: str = Field("", max_length=20_000)
+    url: str = Field("", max_length=1_000)
 
 
 class NoteOut(NoteIn):
@@ -71,7 +83,7 @@ class NoteOut(NoteIn):
 
 class TargetIn(_Sym):
     name: str = Field(min_length=1, max_length=120)
-    symbol: str | None = None
+    symbol: str | None = Field(None, max_length=16)
     profit_target: float | None = None
     profit_min: float | None = None
     profit_max: float | None = None
@@ -82,7 +94,7 @@ class TargetIn(_Sym):
     period_min_days: int | None = None
     period_max_days: int | None = None
     intent: Literal["growth", "income", "speculation", "hedge", "retirement", "custom"] = "growth"
-    intent_note: str = ""
+    intent_note: str = Field("", max_length=500)
     risk_target: float | None = None
     risk_min: float | None = None
     risk_max: float | None = None
@@ -118,11 +130,11 @@ class AlertOut(BaseModel):
 class ChatMessage(BaseModel):
     # no "system": the server owns the system prompt (it carries the user's risk rules)
     role: Literal["user", "assistant"]
-    content: str
+    content: str = Field(max_length=20_000)
 
 
 class ChatIn(BaseModel):
-    messages: list[ChatMessage] = Field(min_length=1)
+    messages: list[ChatMessage] = Field(min_length=1, max_length=100)
     # "auto" lets ModelDispatcher route; a vendor id (anthropic|openai|gemini|groq) pins one;
     # "external" uses only the user's external agent endpoint
     model: str = "auto"
@@ -134,6 +146,22 @@ class ChatIn(BaseModel):
 
 Verdict = Literal["pass", "warn", "block"]
 Grade = Literal["A", "B", "C", "D", "F"]
+
+
+class FxOut(BaseModel):
+    as_of: str
+    source: str
+    rates: dict[str, float]
+
+
+class FxDayOut(BaseModel):
+    as_of: str
+    rates: dict[str, float]
+
+
+class FxHistoryOut(BaseModel):
+    source: str
+    days: list[FxDayOut]
 
 
 class QuoteOut(BaseModel):

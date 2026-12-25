@@ -1,9 +1,11 @@
 import { localizedError } from "../i18n/current";
 import { Account, api, CheckResult, Portfolio, Quote } from "../api";
 import { buildSnapshot, accountsInBook } from "../calc/portfolio";
+import { currencyOf } from "../calc/currency";
 import type { BookMode, CalcAccount, CalcHolding, CalcQuote } from "../calc/types";
 import { isLocalMode } from "../localMode";
 import { newId } from "../store";
+import { fxFor, inDollars } from "./fx";
 import { checkOnDevice } from "./safetyCheck";
 import { portfolioStore } from "../store/shared";
 import type { AccountRecord, HoldingRecord, PortfolioStore } from "../store";
@@ -77,8 +79,11 @@ export async function getPortfolio(mode: BookMode, local: boolean): Promise<Port
   const ids = new Set(accounts.map((a) => a.id));
   const holdings = (await store.list("holdings")).filter((h) => ids.has(h.accountId)).map(toCalcHolding);
   const symbols = [...new Set(holdings.map((h) => h.symbol))];
-  const quotes = Object.fromEntries((await Promise.all(symbols.map(async (s) => [s, await quoteOrUndefined(s)] as const))).filter(([, q]) => q));
-  return buildSnapshot(LOCAL_BOOK, accounts, holdings, quotes);
+  const [quotes, fx] = await Promise.all([
+    Promise.all(symbols.map(async (s) => [s, await quoteOrUndefined(s)] as const)),
+    fxFor([...accounts.map((a) => a.currency), ...symbols.map(currencyOf)]),
+  ]);
+  return buildSnapshot(LOCAL_BOOK, accounts, holdings, Object.fromEntries(quotes.filter(([, q]) => q)), fx);
 }
 
 /**
@@ -97,7 +102,7 @@ export async function addHolding(input: HoldingInput): Promise<{ check: CheckRes
   let check: CheckResult | null = null;
   let checkError: string | null = null;
   try {
-    check = await checkOnDevice(symbol, input.quantity * input.avg_cost, await getPortfolio(LOCAL_BOOK, true));
+    check = await checkOnDevice(symbol, await inDollars(symbol, input.quantity * input.avg_cost), await getPortfolio(LOCAL_BOOK, true));
   } catch (e) {
     checkError = (e as Error).message;
   }
@@ -112,4 +117,43 @@ export async function addHolding(input: HoldingInput): Promise<{ check: CheckRes
 export async function removeHolding(id: number | string): Promise<void> {
   if (isLocalMode()) await (await portfolioStore()).remove("holdings", String(id));
   else await api(`/holdings/${id}`, { method: "DELETE" });
+}
+
+export interface HoldingChange {
+  quantity: number;
+  avg_cost: number;
+}
+
+/**
+ * Correct a recorded real-money position. The server refuses this for paper positions, which
+ * change only through buys and sells.
+ *
+ * @throws Error when the position is no longer on this device.
+ */
+export async function updateHolding(id: number | string, change: HoldingChange): Promise<void> {
+  if (!isLocalMode()) {
+    await api(`/holdings/${id}`, { method: "PATCH", json: change });
+    return;
+  }
+  const store = await portfolioStore();
+  const holding = await store.get("holdings", String(id));
+  if (!holding) throw localizedError("That position no longer exists.");
+  await store.put("holdings", { ...holding, quantity: change.quantity, avgCost: change.avg_cost });
+}
+
+/**
+ * Set an account's cash balance.
+ *
+ * @throws Error when the account is no longer on this device.
+ */
+export async function updateCash(account: Account, cash: number): Promise<void> {
+  if (!isLocalMode()) {
+    const { name, broker, currency } = account;
+    await api(`/accounts/${account.id}`, { method: "PUT", json: { name, broker, currency, cash } });
+    return;
+  }
+  const store = await portfolioStore();
+  const stored = await store.get("accounts", String(account.id));
+  if (!stored) throw localizedError("That account no longer exists.");
+  await store.put("accounts", { ...stored, cash });
 }
