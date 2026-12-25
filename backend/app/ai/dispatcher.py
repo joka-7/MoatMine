@@ -18,7 +18,7 @@ import asyncio
 import re
 from collections.abc import Callable
 from datetime import UTC, date, datetime
-from typing import Protocol
+from typing import Any, Protocol
 
 import httpx2
 from model_dispatcher import (
@@ -66,13 +66,47 @@ class _VendorAdapter(Protocol):
     def __call__(self, *, model: str, api_key: str | None, tier: ModelTier) -> ModelProvider: ...
 
 
+class _OpenAIChatProvider(OpenAIProvider):
+    """OpenAI's own API, whose newer models refuse `max_tokens` and, on Chat Completions, tools with reasoning on."""
+
+    def _build_kwargs(self, request: CompletionRequest) -> dict[str, Any]:
+        kwargs = super()._build_kwargs(request)
+        kwargs["max_completion_tokens"] = kwargs.pop("max_tokens")
+        if request.tools and self._model.endswith(("-luna", "-terra")):
+            kwargs["reasoning_effort"] = "none"
+        return kwargs
+
+
+class _GeminiToolProvider(GeminiProvider):
+    """Gemini 3 refuses a replayed tool call without its thought signature, which the base adapter doesn't
+    keep, so each one carries Google's documented stand-in."""
+
+    def _build_contents(self, request: CompletionRequest) -> tuple[str, list[Any]]:
+        system, contents = super()._build_contents(request)
+        for part in (p for content in contents for p in content.parts if p.function_call):
+            part.thought_signature = b"skip_thought_signature_validator"
+        return system, contents
+
+
 VENDORS: dict[str, tuple[_VendorAdapter, str, str]] = {
-    "anthropic": (AnthropicProvider, "anthropic_api_key", "claude-sonnet-4-5"),
-    "openai": (OpenAIProvider, "openai_api_key", "gpt-4o-mini"),
-    "gemini": (GeminiProvider, "gemini_api_key", "gemini-2.0-flash"),
-    "groq": (GroqProvider, "groq_api_key", "llama-3.3-70b-versatile"),
+    "anthropic": (AnthropicProvider, "anthropic_api_key", "claude-sonnet-5-6"),
+    "openai": (_OpenAIChatProvider, "openai_api_key", "gpt-6-luna"),
+    "gemini": (_GeminiToolProvider, "gemini_api_key", "gemini-3.5-flash-lite"),
+    "groq": (GroqProvider, "groq_api_key", "openai/gpt-oss-120b"),
 }
 EXTERNAL = "external"
+
+# Models the settings page used to offer that their vendor has shut down or will on 2027-01-14 (OpenAI's),
+# with the replacement: a saved one would otherwise fail every chat, since the gateway doesn't fall back on it.
+REPLACED_MODELS = {
+    "claude-sonnet-4-5": "claude-sonnet-5-6",
+    "gemini-2.0-flash": "gemini-3.5-flash-lite",
+    "llama-3.1-8b-instant": "openai/gpt-oss-20b",
+    "llama-3.3-70b-versatile": "openai/gpt-oss-120b",
+    "gpt-4o-mini": "gpt-6-luna",
+    "gpt-4o": "gpt-6-luna",
+    "gpt-4.1-mini": "gpt-6-luna",
+}
 
 _QUOTA_STORE = InMemoryQuotaStore()  # per process; shared across requests so per-user limits accumulate
 
@@ -80,10 +114,10 @@ _QUOTA_STORE = InMemoryQuotaStore()  # per process; shared across requests so pe
 def tier_for(model: str) -> ModelTier:
     """Cost tier from the model name, so triage sends simple questions to cheap models first."""
     m = model.lower()
-    if "opus" in m:
+    if any(k in m for k in ("opus", "fable", "astra")):
         return ModelTier.PREMIUM
     is_mini = re.search(r"(^|[-_.])mini($|[-_.])", m) is not None  # "gpt-4o-mini", not "gemini"
-    if any(k in m for k in ("sonnet", "gpt-4o", "gpt-4.1", "pro", "70b", "120b")) and not is_mini:
+    if any(k in m for k in ("sonnet", "-sol", "-terra", "gpt-4o", "gpt-4.1", "pro", "70b", "120b")) and not is_mini:
         return ModelTier.STANDARD
     return ModelTier.CHEAP
 
@@ -165,6 +199,7 @@ def _registry(db: Session, user: str, requested: str) -> tuple[ProviderRegistry,
             if not server_key and not user_keys.get(vendor):
                 continue  # a keyless vendor in the registry would hard-fail the request
             model = user_models.get(vendor) or VENDORS[vendor][2]
+            model = REPLACED_MODELS.get(model, model)
             provider = provider_factory(vendor, model, server_key, tier_for(model))
             registry.register(provider)
             if not user_keys.get(vendor):  # the user's own key wins when they have one

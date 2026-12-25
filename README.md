@@ -73,12 +73,15 @@ Operating it (health checks, rollbacks, backups, `FERNET_KEY` rotation, outages)
 ### AI via ModelDispatcher (`backend/app/ai/dispatcher.py`)
 
 All AI calls (chat, news digest, safety analyzer) go through `model-dispatcher` (PyPI) and the web
-uses `modeldispatcher-react-ui` / `modeldispatcher-browser-agent` (npm), both 0.6.7.
+uses `modeldispatcher-react-ui` / `modeldispatcher-browser-agent` (npm), all 0.7.3.
 
 - Per request the backend builds a provider registry from the user's AI settings plus any vendor the
   server has a key for (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`, `GROQ_API_KEY`).
 - `auto`: ModelDispatcher triages the question and routes cheapest-capable first, falling back across
   vendors and across a user's pooled keys. A vendor id pins that vendor; `external` uses the user's agent.
+- Models when only the server's key is used: `claude-sonnet-5-6`, `gpt-6-luna`, `gemini-3.5-flash-lite` and
+  `openai/gpt-oss-120b` (`VENDORS`). A saved model its vendor shut down is replaced (`REPLACED_MODELS`; on the
+  device, the closest model the key offers).
 - The user's own key always wins over the server key for the same vendor.
 - Per-user quotas (`AI_REQUESTS_PER_MIN`, `AI_TOKENS_PER_MIN`, `AI_TOKENS_PER_DAY`); when the shared
   key runs out the API returns ModelDispatcher's handoff and the chat links to AI settings.

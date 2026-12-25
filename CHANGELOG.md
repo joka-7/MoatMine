@@ -22,6 +22,7 @@ API share one version.
 - AI answers are formatted (lists, tables, headings), can be copied, and the conversation is kept in the browser until you start a new one or sign out. News, stock and compare pages open the chat with a suggested question, which you send yourself.
 
 ### Changed
+- AI chat uses current models: Claude Sonnet 5.6, GPT-6 Luna, Gemini 3.5 Flash-Lite and gpt-oss-120b (Groq). A saved model that its provider has shut down is replaced instead of failing, and the model list in Settings comes from the provider once a key is entered.
 - Stock search, the alerts bell and a "Sample data" label are at the top of every page; "/" jumps to the search and the arrow keys choose a result.
 - Portfolio and watchlist show what you have first and the forms below. On phones their tables, and the dashboard's, become cards, and AI replaces Risk in the bottom bar (Risk is under More).
 - Prices refresh by themselves while a page is open and when you return to it. The API shares quotes for 30 seconds and news for 10 minutes to stay within the data plan's limits; this also applies to the price a paper trade fills at.

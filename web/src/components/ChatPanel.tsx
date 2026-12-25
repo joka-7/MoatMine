@@ -8,7 +8,7 @@ import { useEffect, useRef, useState } from "react";
 import { loadChat, recent, saveChat } from "@/lib/ai/chatHistory";
 import { deviceChat } from "@/lib/ai/deviceChat";
 import { AiSettings, api, ApiError, currentUserId, ChatMsg, DispatcherErrorBody, ModelChoice } from "@/lib/api";
-import { loadDeviceAiSettings, type DeviceAiSettings } from "@/lib/data/aiSettings";
+import { loadDeviceAiSettings, saveDeviceAiSettings, type DeviceAiSettings } from "@/lib/data/aiSettings";
 import { useI18n } from "@/lib/i18n";
 import { useLocalMode } from "@/lib/localMode";
 import { useApi } from "@/lib/useApi";
@@ -85,6 +85,17 @@ export default function ChatPanel({ symbol, suggestions = [], draft = "" }: Chat
     }
   }
 
+  async function askOnDevice(sent: readonly ChatMsg[]) {
+    const settings = device ?? { config: { providers: [], ollamaUrl: "" }, favorite: null };
+    const reply = await deviceChat(settings.config, sent, symbol, lang);
+    if (reply.config !== settings.config) {
+      const updated = { ...settings, config: reply.config };
+      setDevice(updated);
+      await saveDeviceAiSettings(updated);
+    }
+    return reply;
+  }
+
   /** Ask `text`; `before` is the conversation it follows (a retry drops the unanswered question first). */
   async function send(text: string, before: ChatMsg[] = msgs) {
     // Before the mode is known, or while device settings load, sending could reach the server.
@@ -98,7 +109,7 @@ export default function ChatPanel({ symbol, suggestions = [], draft = "" }: Chat
     setKeyWizard(false);
     try {
       const r = local
-        ? await deviceChat(device?.config ?? { providers: [], ollamaUrl: "" }, sent, symbol, lang)
+        ? await askOnDevice(sent)
         : await api<{ model: string; content: string; tools_used: string[] }>("/ai/chat", {
           method: "POST",
           json: { model, symbol, language: lang, messages: sent.map(({ role, content }) => ({ role, content })) },
