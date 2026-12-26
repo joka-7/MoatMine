@@ -1,19 +1,23 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import ChatPanel from "@/components/ChatPanel";
 import PriceChart from "@/components/PriceChart";
 import RatiosPanel from "@/components/RatiosPanel";
-import SymbolSearch from "@/components/SymbolSearch";
+import DecisionCard from "@/components/DecisionCard";
 import { AnalystsPanel, CompanyCard, DividendsPanel, EarningsPanel, NewsPanel } from "@/components/ResearchPanels";
 import BadTimesPanel from "@/components/BadTimesPanel";
 import SafetyPanel from "@/components/SafetyPanel";
 import ValuationPanel from "@/components/ValuationPanel";
-import { Note, Quote } from "@/lib/api";
+import { Note, Portfolio, Quote, RiskProfile } from "@/lib/api";
 import { addNote, listNotes, removeNote } from "@/lib/data/notes";
+import { getPortfolio, LOCAL_BOOK } from "@/lib/data/portfolio";
+import { getProfile } from "@/lib/data/riskProfile";
 import { addWatch } from "@/lib/data/watchlist";
-import { compactMoney, money, pct, tone } from "@/lib/format";
+import { averageCost } from "@/lib/decision";
+import { currencyOf } from "@/lib/calc/currency";
+import { compactMoney, ltr, money, pct, tone } from "@/lib/format";
 import { webUrl } from "@/lib/safeUrl";
 import { useI18n, type MessageKey } from "@/lib/i18n";
 import { useApi } from "@/lib/useApi";
@@ -48,16 +52,25 @@ function Stock() {
   const { t, ts } = useI18n();
   const params = useSearchParams();
   const symbol = (params.get("s") || "AAPL").toUpperCase();
-  const [tab, setTabState] = useState<Tab>((TABS.find(([k]) => k === params.get("tab"))?.[0] ?? "overview") as Tab);
+  // the address is the only record of the open tab, so links into a tab and the Back button work
+  const tab: Tab = TABS.find(([k]) => k === params.get("tab"))?.[0] ?? "overview";
   const setTab = (next: Tab) => {
-    setTabState(next);
     const u = new URL(window.location.href);
     u.searchParams.set("tab", next);
+    u.searchParams.delete("q");
     window.history.replaceState(null, "", u);
   };
-  const { data: q } = useApi<Quote>(`/stocks/${symbol}/quote`);
-  const { data: prof } = useApi<{ name: string; industry: string; exchange: string; market_cap: number | null }>(`/stocks/${symbol}/profile`);
+  const { data: q } = useApi<Quote>(`/stocks/${encodeURIComponent(symbol)}/quote`, { refreshMs: 60_000 });
+  const { on: local, ready } = useLocalMode();
+  const { data: portfolio } = useLoader<Portfolio>(ready ? () => getPortfolio(LOCAL_BOOK, local) : null, `portfolio:${LOCAL_BOOK}:${local}`);
+  const { data: profile } = useLoader<RiskProfile>(ready ? () => getProfile(local) : null, `profile:${local}`);
+  const { data: prof } = useApi<{ name: string; industry: string; exchange: string; market_cap: number | null }>(`/stocks/${encodeURIComponent(symbol)}/profile`);
   const [msg, setMsg] = useState<string | null>(null);
+  const openTab = useRef<HTMLButtonElement>(null);
+  // on a phone the tabs scroll sideways; a link into a late tab must not leave it out of sight
+  useEffect(() => {
+    openTab.current?.scrollIntoView({ block: "nearest", inline: "center" });
+  }, [tab]);
 
   const watch = async () => {
     try { await addWatch({ symbol, note: "", alert_above: null, alert_below: null }); setMsg(t("stock.watchAdded")); }
@@ -68,31 +81,31 @@ function Stock() {
     <>
       <div className="topbar">
         <div>
-          <h1><span className="sym">{symbol}</span> <span className="sub" style={{ fontWeight: 400 }}>{prof?.name}</span></h1>
+          <h1><span className="sym">{symbol}</span> <bdi className="sub" style={{ fontWeight: 400 }}>{prof?.name}</bdi></h1>
           <div className="sub" style={{ fontSize: 12 }}>
-            {[prof?.exchange, prof?.industry && ts(prof.industry), prof?.market_cap ? t("stock.mktCap", { cap: compactMoney(prof.market_cap * 1e6) }) : null].filter(Boolean).join(" · ")}
+            {[prof?.exchange, prof?.industry && ts(prof.industry), prof?.market_cap ? t("stock.mktCap", { cap: compactMoney(prof.market_cap * 1e6, currencyOf(symbol)) }) : null].filter(Boolean).join(" · ")}
           </div>
         </div>
-        <div className="row" style={{ flex: "0 1 auto", alignItems: "center" }}>
-          <div style={{ textAlign: "end", minWidth: 140 }}>
-            <div className="num" style={{ fontSize: 22, fontWeight: 600 }}>{money(q?.price)}</div>
-            <div className={`num ${tone(q?.change)}`}>{q ? `${q.change > 0 ? "+" : ""}${q.change.toFixed(2)} (${pct(q.change_pct)})` : ""}</div>
+        <div className="stock-price">
+          <div style={{ textAlign: "end" }}>
+            <div className="num" style={{ fontSize: 22, fontWeight: 600 }}>{money(q?.price, currencyOf(symbol))}</div>
+            <div className={`num ${tone(q?.change)}`}>{q ? ltr(`${q.change > 0 ? "+" : ""}${q.change.toFixed(2)} (${pct(q.change_pct)})`) : ""}</div>
           </div>
           <button className="btn" onClick={watch}>{t("stock.watch")}</button>
-          <SymbolSearch />
         </div>
       </div>
       {msg && <div className="sub" style={{ marginBottom: 10 }}>{msg}</div>}
 
-      <div className="seg" style={{ marginBottom: 16, borderBottom: "1px solid var(--line)", paddingBottom: 10 }}>
+      <div className="tabs">
         {TABS.map(([k, label]) => (
-          <button key={k} className={`btn ${tab === k ? "on" : "ghost"}`} onClick={() => setTab(k)}>{t(label)}</button>
+          <button key={k} ref={tab === k ? openTab : undefined} aria-pressed={tab === k} className={`btn ${tab === k ? "on" : "ghost"}`} onClick={() => setTab(k)}>{t(label)}</button>
         ))}
       </div>
 
       {tab === "overview" && (
         <div className="grid" style={{ gap: 16 }}>
-          <PriceChart symbol={symbol} />
+          <PriceChart symbol={symbol} cost={averageCost(portfolio, symbol)} />
+          <DecisionCard symbol={symbol} quote={q} profile={profile} portfolio={portfolio} onOpen={setTab} />
           <CompanyCard symbol={symbol} />
           <RatiosPanel symbol={symbol} />
         </div>
@@ -107,7 +120,7 @@ function Stock() {
       {tab === "news" && <NewsPanel symbol={symbol} />}
       {tab === "notes" && <div style={{ maxWidth: 720 }}><Notes symbol={symbol} /></div>}
       {tab === "ai" && (
-        <ChatPanel symbol={symbol} height={460} suggestions={ASK_AI.map((k) => t(k, { symbol }))} />
+        <ChatPanel symbol={symbol} draft={params.get("q") ?? ""} suggestions={ASK_AI.map((k) => t(k, { symbol }))} />
       )}
     </>
   );

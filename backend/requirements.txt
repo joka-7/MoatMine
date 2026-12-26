@@ -9,5 +9,5 @@ yfinance>=1.9  # free daily prices, dividends and Tel Aviv listings (YAHOO_ENABL
 cryptography>=42
 pyjwt[crypto]>=2.8
 mcp>=1.9
-model-dispatcher[openai,anthropic,gemini]==0.6.7
+model-dispatcher[openai,anthropic,gemini]==0.7.3
 alembic>=1.13

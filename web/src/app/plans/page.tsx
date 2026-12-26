@@ -5,6 +5,7 @@ import { Fragment, useEffect, useState } from "react";
 import { CheckView } from "@/components/SafetyBits";
 import { BuyPlan } from "@/lib/api";
 import { cancelPlan, executePlan, listPlans } from "@/lib/data/plans";
+import { currencyOf } from "@/lib/calc/currency";
 import { date, money } from "@/lib/format";
 import { useI18n, type I18n, type MessageKey } from "@/lib/i18n";
 import { useLocalMode } from "@/lib/localMode";
@@ -63,7 +64,7 @@ export default function PlansPage() {
                   <tr onClick={() => setOpen(open === p.id ? null : p.id)} style={{ cursor: "pointer" }}>
                     <td><Link className="sym" href={`/stock?s=${p.symbol}&tab=safety`} onClick={(e) => e.stopPropagation()}>{p.symbol}</Link> <span className="sub" style={{ fontSize: 11 }}>{date(p.created_at, lang)}</span></td>
                     <td className="n">{p.quantity}</td>
-                    <td className="n">{money(p.amount)}</td>
+                    <td className="n">{money(p.amount, currencyOf(p.symbol))}</td>
                     <td>
                       <span className={`chip ${STATUS[p.status]}`}>{p.status in STATUS_LABEL ? t(STATUS_LABEL[p.status]) : p.status}</span>
                       {p.status === "cooling_off" && <span className="sub" style={{ fontSize: 12 }}> · {left(p.available_at, now, t)}</span>}

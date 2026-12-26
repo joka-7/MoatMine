@@ -22,6 +22,10 @@ class MarketDataError(MoatMineError):
     """The market-data provider has no usable value (e.g. no price for a symbol). Sent as 502."""
 
 
+class ExchangeRateError(MarketDataError):
+    """A currency has no usable exchange rate, so an amount can't be converted. Sent as 502."""
+
+
 class DispatchError(MoatMineError):
     """An AI gateway failure, carrying the HTTP status and JSON body to send to the client."""
 

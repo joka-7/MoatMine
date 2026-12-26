@@ -16,9 +16,9 @@ export const resolveTheme = (choice: ThemeChoice, deviceIsLight: boolean): Theme
   choice === "system" ? (deviceIsLight ? "light" : "dark") : choice;
 
 /** Colours for the canvas charts, which cannot read CSS variables. Mirrors the tokens in globals.css. */
-export const CANVAS_COLORS: Readonly<Record<Theme, { text: string; grid: string; up: string; down: string; accent: string; accentFill: string; blue: string; upFill: string; downFill: string }>> = {
-  dark: { text: "#8b909a", grid: "#1d2128", up: "#49c58c", down: "#ec6650", accent: "#e8b04a", accentFill: "232,176,74", blue: "#6aa5ff", upFill: "73,197,140", downFill: "236,102,80" },
-  light: { text: "#666a73", grid: "#e8e5dc", up: "#1b7f55", down: "#c0392b", accent: "#a56a10", accentFill: "165,106,16", blue: "#2b64c4", upFill: "27,127,85", downFill: "192,57,43" },
+export const CANVAS_COLORS: Readonly<Record<Theme, { text: string; grid: string; up: string; down: string; accent: string; accentFill: string; blue: string; compare: string; upFill: string; downFill: string }>> = {
+  dark: { text: "#8b909a", grid: "#1d2128", up: "#49c58c", down: "#ec6650", accent: "#e8b04a", accentFill: "232,176,74", blue: "#6aa5ff", compare: "#b58cff", upFill: "73,197,140", downFill: "236,102,80" },
+  light: { text: "#666a73", grid: "#e8e5dc", up: "#1b7f55", down: "#c0392b", accent: "#a56a10", accentFill: "165,106,16", blue: "#2b64c4", compare: "#7a45c9", upFill: "27,127,85", downFill: "192,57,43" },
 };
 
 export interface ThemeState {

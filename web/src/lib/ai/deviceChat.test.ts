@@ -49,6 +49,19 @@ describe("deviceChat", () => {
     expect(options.systemInstruction).toContain("Answer in Hebrew.");
     expect(options.systemInstruction).toContain("currently viewing KO");
     expect(options.tools).toHaveLength(21);
-    expect(reply).toEqual({ content: "KO is within your rules.", model: "gemini/gemini-2.5-flash", toolsUsed: ["safety_check"] });
+    expect(reply).toEqual({ content: "KO is within your rules.", model: "gemini/gemini-2.5-flash", toolsUsed: ["safety_check"], config });
+    expect(reply.config).toBe(config);
+  });
+
+  it("returns the config with a model its provider shut down replaced", async () => {
+    vi.mocked(runWithTools).mockImplementation(async (_config, _messages, options) => {
+      options.onModelReplaced?.({ provider: "groq", from: "llama-3.1-8b-instant", to: "openai/gpt-oss-20b" });
+      return { text: "ok", stopReason: "completed", toolsUsed: [], provider: "groq", model: "openai/gpt-oss-20b", messages: [] };
+    });
+    const config = { providers: [{ provider: "groq" as const, model: "llama-3.1-8b-instant", apiKeys: ["k"] }], ollamaUrl: "" };
+
+    const reply = await deviceChat(config, [{ role: "user", content: "hi" }], undefined, "en");
+
+    expect(reply.config.providers).toEqual([{ provider: "groq", model: "openai/gpt-oss-20b", apiKeys: ["k"] }]);
   });
 });

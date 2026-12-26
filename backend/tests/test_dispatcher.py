@@ -3,6 +3,7 @@
 from datetime import date
 
 import pytest
+from model_dispatcher import CompletionRequest, Message, Role, TenantId, ToolCall, ToolResult, ToolSpec
 
 from app.ai import dispatcher
 from app.config import get_settings
@@ -52,13 +53,48 @@ def test_spent_budget_turns_server_keys_off(client, fake_ai, fresh_budget, monke
     assert "anthropic" not in fake_ai.built  # the server-key adapter was never built
 
 
+def test_a_saved_model_that_was_shut_down_is_replaced(client, fake_ai):
+    who = auth("old-model-user")
+    cfg = {"providers": [{"provider": "groq", "model": "llama-3.3-70b-versatile", "apiKeys": ["gsk-own-key-1234567890"]}], "ollamaUrl": ""}
+    assert client.put("/ai/settings", json={"config": cfg}, headers=who).status_code == 200
+    fake_ai.plans["groq"] = {"scripted": [reply("hello")]}
+    r = client.post("/ai/chat", json={"model": "groq", "messages": [{"role": "user", "content": "hi"}]}, headers=who)
+    assert r.json()["model"] == "groq:openai/gpt-oss-120b"
+
+
+def test_replacements_and_defaults_are_never_themselves_replaced():
+    current = {*dispatcher.REPLACED_MODELS.values(), *(v[2] for v in dispatcher.VENDORS.values())}
+    assert not current & dispatcher.REPLACED_MODELS.keys()
+
+
+def _after_a_tool_call() -> CompletionRequest:
+    call = ToolCall(id="c1", name="get_quote", arguments={"symbol": "KO"})
+    return CompletionRequest(
+        messages=(Message(role=Role.USER, content="KO?"), Message(role=Role.ASSISTANT, tool_calls=(call,)),
+                  Message(role=Role.TOOL, tool_result=ToolResult(call_id="c1", content="70"))),
+        tenant=TenantId("u"), tools=(ToolSpec(name="get_quote", description="price", parameters={"type": "object"}),))
+
+
+def test_openai_requests_use_the_parameters_its_current_models_accept():
+    with_tools = dispatcher._OpenAIChatProvider(model="gpt-6-luna")._build_kwargs(_after_a_tool_call())
+    assert "max_tokens" not in with_tools and with_tools["max_completion_tokens"] > 0
+    assert with_tools["reasoning_effort"] == "none"
+    other_model = dispatcher._OpenAIChatProvider(model="gpt-6.2-sol")._build_kwargs(_after_a_tool_call())
+    assert "reasoning_effort" not in other_model  # it refuses "none"
+
+
+def test_gemini_tool_calls_are_replayed_with_a_thought_signature():
+    _, contents = dispatcher._GeminiToolProvider(model="gemini-3.5-flash-lite")._build_contents(_after_a_tool_call())
+    signed = [bool(p.thought_signature) for c in contents for p in c.parts]
+    assert signed == [False, True, False]  # question, call, result
+
+
 def _external_call(monkeypatch, ip_for: dict[str, str], handler) -> tuple[list[str], BaseException | None]:
     """Call the external-agent provider with DNS and HTTP faked; returns the URLs requested and any error."""
     import asyncio
     import socket
 
     import httpx2
-    from model_dispatcher import CompletionRequest, Message, Role, TenantId
 
     def resolve(host, port, *a, **k):
         return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", (ip_for[host], port))]

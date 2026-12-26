@@ -27,7 +27,7 @@ export async function bookOf(snapshot: Portfolio): Promise<{ book: Book; sectors
 }
 
 /**
- * The safety check for buying `amount` of `symbol` on this device: the stock's own report comes from
+ * The safety check for buying `amount` dollars of `symbol` on this device: the stock's own report comes from
  * the API by symbol, the book and the rules from the device.
  *
  * @throws Error when the stock's report cannot be fetched.

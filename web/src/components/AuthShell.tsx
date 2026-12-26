@@ -2,6 +2,7 @@
 
 import { onAuthStateChanged, signOut, type User } from "@firebase/auth";
 import { useEffect, useState, type ReactNode } from "react";
+import { clearChats } from "@/lib/ai/chatHistory";
 import { FIREBASE_CONFIGURED, firebaseAuth } from "@/lib/firebase";
 import { useI18n } from "@/lib/i18n";
 import SignInForm from "./SignInForm";
@@ -45,7 +46,7 @@ export function SignOutLink() {
       type="button"
       className="navlink"
       style={{ textAlign: "start", background: "none", border: 0, font: "inherit", cursor: "pointer" }}
-      onClick={() => void signOut(firebaseAuth())}
+      onClick={() => { clearChats(); void signOut(firebaseAuth()); }}
     >
       {t("nav.signOut")}
     </button>

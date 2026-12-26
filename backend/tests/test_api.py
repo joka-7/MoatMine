@@ -120,7 +120,7 @@ def test_worker_creates_deduped_alerts(client, alice_account):
 
 
 def test_ai_settings_masked_and_preserved(client):
-    cfg: JSONDict = {"providers": [{"provider": "openai", "model": "gpt-4o-mini", "apiKeys": ["sk-test-1234567890abcd"]}], "ollamaUrl": ""}
+    cfg: JSONDict = {"providers": [{"provider": "openai", "model": "gpt-6-luna", "apiKeys": ["sk-test-1234567890abcd"]}], "ollamaUrl": ""}
     r = client.put("/ai/settings", json={"config": cfg, "favorite": "claude"}, headers=A)
     assert r.status_code == 200, r.text
     got = client.get("/ai/settings", headers=A).json()
@@ -145,7 +145,12 @@ def test_ai_settings_masked_and_preserved(client):
 
 def test_tier_for_model_names():
     assert dispatcher.tier_for("claude-opus-4-8") == ModelTier.PREMIUM
-    assert dispatcher.tier_for("claude-sonnet-4-5") == ModelTier.STANDARD
+    assert dispatcher.tier_for("gpt-6-astra") == ModelTier.PREMIUM
+    assert dispatcher.tier_for("claude-sonnet-5-6") == ModelTier.STANDARD
+    assert dispatcher.tier_for("gpt-6.2-sol") == ModelTier.STANDARD
+    assert dispatcher.tier_for("openai/gpt-oss-120b") == ModelTier.STANDARD
+    assert dispatcher.tier_for("gpt-6-luna") == ModelTier.CHEAP
+    assert dispatcher.tier_for("gemini-3.5-flash-lite") == ModelTier.CHEAP
     assert dispatcher.tier_for("gpt-4o-mini") == ModelTier.CHEAP
     assert dispatcher.tier_for("gemini-2.5-pro") == ModelTier.STANDARD
 
@@ -155,7 +160,7 @@ def test_chat_runs_tools_with_users_own_key(client, alice_account, fake_ai):
     r = client.post("/ai/chat", json={"model": "openai", "messages": [{"role": "user", "content": "what do I hold?"}]}, headers=A)
     assert r.status_code == 200, r.text
     body = r.json()
-    assert body == {"model": "openai:gpt-4o-mini", "content": "You hold AAPL and MSFT.", "tools_used": ["get_portfolio"]}
+    assert body == {"model": "openai:gpt-6-luna", "content": "You hold AAPL and MSFT.", "tools_used": ["get_portfolio"]}
     mock = fake_ai.built["openai"]
     assert mock.received_api_keys[0] == "sk-test-1234567890abcd"  # BYO key beats any server key
     second = mock.requests[1]
@@ -165,7 +170,7 @@ def test_chat_runs_tools_with_users_own_key(client, alice_account, fake_ai):
 
 @pytest.mark.parametrize(("language", "asks_for_hebrew"), [("en", False), ("he", True), (None, False)])
 def test_chat_answers_in_the_apps_language(client, fake_ai, language, asks_for_hebrew):
-    cfg: JSONDict = {"providers": [{"provider": "openai", "model": "gpt-4o-mini", "apiKeys": ["sk-test-1234567890abcd"]}], "ollamaUrl": ""}
+    cfg: JSONDict = {"providers": [{"provider": "openai", "model": "gpt-6-luna", "apiKeys": ["sk-test-1234567890abcd"]}], "ollamaUrl": ""}
     client.put("/ai/settings", json={"config": cfg}, headers=A)
     fake_ai.plans["openai"] = {"scripted": [reply("ok")]}
     body: JSONDict = {"model": "openai", "messages": [{"role": "user", "content": "hi"}]}
@@ -183,13 +188,13 @@ def test_chat_rejects_an_unknown_language(client):
 
 def test_chat_falls_back_across_vendors(client, fake_ai):
     cfg: JSONDict = {"providers": [{"provider": "anthropic", "model": "claude-haiku-4-5-20251001", "apiKeys": []},
-                         {"provider": "openai", "model": "gpt-4o-mini", "apiKeys": ["sk-test-1234567890abcd"]}], "ollamaUrl": ""}
+                         {"provider": "openai", "model": "gpt-6-luna", "apiKeys": ["sk-test-1234567890abcd"]}], "ollamaUrl": ""}
     client.put("/ai/settings", json={"config": cfg}, headers=A)
     fake_ai.plans["anthropic"] = {"fail_times": 99}
     fake_ai.plans["openai"] = {"scripted": [reply("ok from fallback")]}
     r = client.post("/ai/chat", json={"model": "auto", "messages": [{"role": "user", "content": "hi"}]}, headers=A)
     assert r.status_code == 200, r.text
-    assert r.json()["model"] == "openai:gpt-4o-mini" and r.json()["content"] == "ok from fallback"
+    assert r.json()["model"] == "openai:gpt-6-luna" and r.json()["content"] == "ok from fallback"
     assert fake_ai.built["anthropic"].received_api_keys  # it was tried first (server key)
 
 

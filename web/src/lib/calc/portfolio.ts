@@ -1,4 +1,5 @@
 import type { Account, HoldingRow, Portfolio } from "../api";
+import { BASE_CURRENCY, currencyOf, usdRate, type FxRates } from "./currency";
 import { pyRound } from "./round";
 import type { BookMode, CalcAccount, CalcHolding, CalcQuote } from "./types";
 
@@ -10,8 +11,12 @@ export function accountsInBook<A extends { readonly broker: string }>(accounts: 
 }
 
 /**
- * Price one book's holdings with the given quotes and total them. A holding with no quote is
- * valued at what was paid and listed under `totals.unpriced`.
+ * Price one book's holdings with the given quotes and total them in dollars. A holding with no quote
+ * is valued at what was paid and listed under `totals.unpriced`. Its price and average cost stay in its
+ * own currency; its value, cost and profit are in dollars. Cost is converted at today's rate too, so
+ * profit is the stock's own move and leaves out what the currency did since the purchase.
+ *
+ * @throws Error when a currency in the book has no rate in `fx`.
  *
  * Twin of `build_snapshot` in `backend/app/portfolio.py`; `backend/tests/vectors/calc.json` checks both.
  */
@@ -20,22 +25,28 @@ export function buildSnapshot(
   accounts: readonly CalcAccount[],
   holdings: readonly CalcHolding[],
   quotes: Readonly<Record<string, CalcQuote | undefined>>,
+  fx: FxRates | null = null,
 ): Portfolio {
+  const used = [...new Set([...accounts.map((a) => a.currency), ...holdings.map((h) => currencyOf(h.symbol))])];
+  const rates = new Map(used.map((c) => [c, usdRate(c, fx?.rates ?? {})] as const));
+  const rateOf = (currency: string) => rates.get(currency) as number;
   let totalCost = 0;
   let totalValue = 0;
   let dayChange = 0;
   const rows = holdings.map((h) => {
     const q = quotes[h.symbol];
     const price = q ? q.price : h.avg_cost;
-    const cost = h.quantity * h.avg_cost;
-    const value = h.quantity * price;
+    const currency = currencyOf(h.symbol);
+    const cost = h.quantity * h.avg_cost * rateOf(currency);
+    const value = h.quantity * price * rateOf(currency);
     totalCost += cost;
     totalValue += value;
-    if (q) dayChange += h.quantity * q.change;
+    if (q) dayChange += h.quantity * q.change * rateOf(currency);
     return {
       id: h.id,
       account_id: h.account_id,
       symbol: h.symbol,
+      currency,
       quantity: h.quantity,
       avg_cost: h.avg_cost,
       price,
@@ -49,12 +60,14 @@ export function buildSnapshot(
     };
   });
 
-  const cash = accounts.reduce((sum, a) => sum + a.cash, 0);
+  const cash = accounts.reduce((sum, a) => sum + a.cash * rateOf(a.currency), 0);
   const weighted: HoldingRow[] = rows.map((r) => ({ ...r, weight_pct: totalValue ? pyRound((r.value / totalValue) * 100) : 0 }));
   const unpriced = [...new Set(rows.filter((r) => r.stale).map((r) => r.symbol))].sort();
 
   return {
     mode,
+    currency: BASE_CURRENCY,
+    fx: fx && { as_of: fx.as_of, source: fx.source, rates: Object.fromEntries([...rates].filter(([c]) => c !== BASE_CURRENCY)) },
     accounts: accounts.map((a): Account => ({ id: a.id, name: a.name, broker: a.broker, currency: a.currency, cash: a.cash })),
     holdings: weighted.sort((a, b) => b.value - a.value),
     totals: {

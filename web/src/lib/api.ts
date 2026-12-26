@@ -2,6 +2,7 @@
 
 import type { AgentConfig, ExternalChatProviderId } from "modeldispatcher-browser-agent";
 import type { components } from "./api-schema";
+import type { FxRates } from "./calc/currency";
 import { FIREBASE_CONFIGURED, firebaseAuth } from "./firebase";
 import { serverText } from "./i18n/current";
 
@@ -31,6 +32,11 @@ export async function authToken(): Promise<string> {
   const user = firebaseAuth().currentUser;
   if (!user) throw new ApiError(401, serverText("Sign in to continue."));
   return user.getIdToken(); // refreshed by Firebase shortly before it expires
+}
+
+/** Who is signed in, for keeping one user's browser data apart from another's. */
+export function currentUserId(): string {
+  return FIREBASE_CONFIGURED ? firebaseAuth().currentUser?.uid ?? "" : devToken();
 }
 
 export class ApiError extends Error {
@@ -84,12 +90,18 @@ export type NewsItem = { headline: string; summary: string; url: string; source:
 /** `id` is a number for accounts on the server and a string for accounts kept on this device. */
 export type Account = Omit<Schemas["AccountOut"], "id"> & { id: number | string };
 export type HoldingRow = {
-  id: number | string; account_id: number | string; symbol: string; quantity: number; avg_cost: number; price: number;
+  id: number | string; account_id: number | string; symbol: string; quantity: number;
+  /** The currency of `avg_cost` and `price`; `value`, `cost` and `pnl` are in dollars. */
+  currency: string; avg_cost: number; price: number;
   value: number; cost: number; pnl: number; pnl_pct: number; day_change_pct: number; weight_pct: number;
   opened_at: string; stale: boolean;
 };
 export type Portfolio = {
   mode: "real" | "paper";
+  /** The currency of the totals. */
+  currency: string;
+  /** The rates behind the totals; null when everything is already in dollars. */
+  fx: FxRates | null;
   accounts: Account[];
   holdings: HoldingRow[];
   totals: { cash: number; invested_value: number; net_worth: number; cost: number; pnl: number; pnl_pct: number; day_change: number; unpriced: string[] };

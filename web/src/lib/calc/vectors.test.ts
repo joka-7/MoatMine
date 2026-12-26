@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import vectors from "../../../../backend/tests/vectors/calc.json";
 import type { Portfolio } from "../api";
 import { annualVolatilityPct } from "./analytics";
+import type { FxRates } from "./currency";
 import { align, beta, correlation, portfolioRisk, stressScenarios, type Points } from "./risk";
 import { breachMessage, checkBuy, lossLimitBreach, portfolioBreaches, type Book, type Candidate } from "./check";
 import { DEFAULT_RULES, levelFromAnswers, type Rules } from "./profile";
@@ -20,8 +21,12 @@ describe("checkBound", () => {
 
 describe("buildSnapshot", () => {
   it.each(vectors.snapshot.map((c) => [c.name, c] as const))("%s", (_name, c) => {
-    const out = buildSnapshot(c.mode as "real" | "paper", c.accounts as CalcAccount[], c.holdings as CalcHolding[], c.quotes as Record<string, CalcQuote>);
+    const out = buildSnapshot(c.mode as "real" | "paper", c.accounts as CalcAccount[], c.holdings as CalcHolding[], c.quotes as Record<string, CalcQuote>, (c as { fx?: FxRates }).fx);
     expect(out).toEqual(c.expect);
+  });
+
+  it.each(vectors.snapshotErrors.map((c) => [c.name, c] as const))("refuses: %s", (_name, c) => {
+    expect(() => buildSnapshot("real", c.accounts, c.holdings, {}, c.fx as FxRates | null)).toThrow(c.expect);
   });
 });
 

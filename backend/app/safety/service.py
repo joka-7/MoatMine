@@ -16,9 +16,10 @@ from app.cache import ttl_cache
 from app.crises import CRISES, HISTORY_START, _ts, bad_times, crisis_stats
 from app.jsontypes import JSONDict
 from app.market.base import MarketProvider
+from app.market.fx import BASE_CURRENCY, convert, currency_of
 from app.market.sources import source_label, track_sources
 from app.models import RiskProfile, Target
-from app.portfolio import BookMode, portfolio_snapshot
+from app.portfolio import BookMode, fx_for, portfolio_snapshot
 from app.safety.check import Book, Candidate, Rules, check_buy, portfolio_breaches
 from app.safety.moat import moat_metrics
 from app.safety.profile import DEFAULT_RULES, RULE_KEYS
@@ -60,18 +61,25 @@ async def stock_safety(provider: MarketProvider, symbol: str) -> JSONDict:
     weekly = [b["c"] for b in weekly5y]
     max_dd = max_drawdown_pct(weekly)
 
+    # the penny-stock and company-size limits are in dollars, so the facts held up to them are too
+    currency = currency_of(symbol)
+    fx = await fx_for(provider, {currency})
+
+    def usd(amount: float | None) -> float | None:
+        return None if amount is None else convert(amount, currency, BASE_CURRENCY, fx["rates"] if fx else {})
+
     facts = StockFacts(
-        price=price,
+        price=usd(price),
         altman_zone=val["quality"]["altman_z"]["zone"],
         piotroski=val["quality"]["piotroski"]["score"],
         net_debt_to_ebitda=val["indicators"]["net_debt_to_ebitda"],
         volatility_pct=annual_volatility_pct([b["c"] for b in daily]),
         max_drawdown_pct=max_dd,
         downside_capture_pct=hist["resilience"]["downside_capture_pct"],
-        market_cap_m=profile.get("market_cap"),
+        market_cap_m=usd(profile.get("market_cap")),
         eps_quarters=tuple(e["actual"] for e in earnings[:8] if e.get("actual") is not None),
         eps_ttm=fund.get("eps"),
-        fair_value=val["summary"]["fair_value"],
+        fair_value=usd(val["summary"]["fair_value"]),
         roic_avg_pct=moat["roic_avg_pct"] if moat else fund.get("roic_5y"),
         roic_consistency=moat["roic_consistency"] if moat else None,
         gross_margin_std_pp=moat["gross_margin_std_pp"] if moat else None,
@@ -174,7 +182,7 @@ async def sector_of(provider: MarketProvider, symbol: str) -> str | None:
 async def check_for(
     db: Session, user: str, provider: MarketProvider, symbol: str, amount: float, mode: BookMode = "real"
 ) -> JSONDict:
-    """Safety check for buying `amount` of `symbol`, sized against the book the money would go into."""
+    """Safety check for buying `amount` US dollars of `symbol`, sized against the book the money would go into."""
     report, (_, book, _) = await asyncio.gather(stock_safety(provider, symbol), book_for(db, user, provider, mode))
     f = report["facts"]
     cand = Candidate(
@@ -271,7 +279,7 @@ async def ai_analysis(db: Session, user: str, provider: MarketProvider, symbol: 
     payload = {
         "symbol": symbol,
         "score": report["score"], "grade": report["grade"], "coverage_pct": report["coverage_pct"],
-        "areas": report["areas"], "flags": report["flags"], "facts": report["facts"], "sector": report["sector"],
+        "areas": report["areas"], "flags": report["flags"], "facts": report["facts"], "facts_currency": BASE_CURRENCY, "sector": report["sector"],
         "user_rules": profile_dict(await asyncio.to_thread(get_profile, db, user)),
     }
     r = await complete(db, user, json.dumps(payload, default=str), system=_ANALYZER_SYSTEM + ANSWER_IN[language])

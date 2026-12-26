@@ -25,3 +25,7 @@ export const date = (unixOrIso: number | string, lang: Lang = "en") =>
   new Date(typeof unixOrIso === "number" ? unixOrIso * 1000 : unixOrIso).toLocaleDateString(lang === "he" ? "he-IL" : "en-US", {
     month: "short", day: "numeric", year: "numeric",
   });
+
+/** The clock time of a moment given in milliseconds: "14:05". */
+export const time = (ms: number, lang: Lang = "en") =>
+  new Date(ms).toLocaleTimeString(lang === "he" ? "he-IL" : "en-US", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });

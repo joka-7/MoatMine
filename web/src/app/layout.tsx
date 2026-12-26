@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import AppHeader from "@/components/AppHeader";
 import AuthShell from "@/components/AuthShell";
 import LocalAlertsRunner from "@/components/LocalAlertsRunner";
 import Nav from "@/components/Nav";
@@ -21,7 +22,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <AuthShell>
               <div className="shell">
                 <Nav />
-                <main>{children}</main>
+                <div className="content">
+                  <AppHeader />
+                  <main id="main">{children}</main>
+                </div>
                 <LocalAlertsRunner />
               </div>
             </AuthShell>

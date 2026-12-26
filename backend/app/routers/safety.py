@@ -15,8 +15,9 @@ from app.errors import InsufficientPaperCashError
 from app.jsontypes import JSONDict
 from app.market import get_provider
 from app.market.base import MarketProvider
+from app.market.fx import currency_of
 from app.models import Account, BuyPlan, Holding, StockNote
-from app.portfolio import BookMode, book_mode_of, pay_for_paper_buy
+from app.portfolio import BookMode, book_mode_of, converted, pay_for_paper_buy
 from app.ratelimit import rate_limited
 from app.safety.profile import LEVELS, QUESTIONS, level_from_answers
 from app.safety.service import (
@@ -102,7 +103,7 @@ async def safety_analyze(symbol: str, language: Literal["en", "he"] = "en", user
 
 class CheckIn(BaseModel):
     symbol: str
-    amount: float | None = Field(None, gt=0)
+    amount: float | None = Field(None, gt=0)  # in US dollars
     quantity: float | None = Field(None, gt=0)
     mode: BookMode = "real"  # which book the money would go into
 
@@ -119,12 +120,13 @@ class CheckIn(BaseModel):
 
 
 async def _amount(body: CheckIn, provider: MarketProvider) -> tuple[float, float]:
+    """(size of the buy in dollars, the price in the stock's own currency)."""
     price = (await provider.quote(body.symbol))["price"]
     if body.amount is not None:
         return body.amount, price
     if body.quantity is None:  # CheckIn already requires exactly one of them
         raise HTTPException(422, "send exactly one of amount or quantity")
-    return body.quantity * price, price
+    return await converted(provider, body.quantity * price, currency_of(body.symbol)), price
 
 
 @router.post("/safety/check", response_model=CheckResultOut)
@@ -193,7 +195,8 @@ async def create_plan(body: PlanIn, user: str = Depends(current_user), db: Sessi
     if not acc or acc.user_id != user:
         raise HTTPException(404, "account not found")
     price = (await provider.quote(body.symbol))["price"]
-    check = await check_for(db, user, provider, body.symbol, body.quantity * price, book_mode_of(acc))
+    amount = await converted(provider, body.quantity * price, currency_of(body.symbol))
+    check = await check_for(db, user, provider, body.symbol, amount, book_mode_of(acc))
     if check["requires_note"] and len(body.note.strip()) < 20:
         raise HTTPException(422, {"message": "This buy breaks some of your rules. Write why you still want it (20+ characters).", "check": check})
 
@@ -259,7 +262,8 @@ def _release(db: Session, p: BuyPlan, observed: str) -> None:
 async def _execute_claimed(db: Session, user: str, p: BuyPlan, acc: Account, provider: MarketProvider, clock: Clock) -> JSONDict:
     # re-check at execution time: prices and the portfolio may have moved during cooling-off
     price = (await provider.quote(p.symbol))["price"]
-    recheck = await check_for(db, user, provider, p.symbol, p.quantity * price, book_mode_of(acc))
+    cost, currency = p.quantity * price, currency_of(p.symbol)
+    recheck = await check_for(db, user, provider, p.symbol, await converted(provider, cost, currency), book_mode_of(acc))
     if recheck["verdict"] == "block":
         p.status, p.check_json, p.verdict = "blocked", json.dumps(recheck), "block"
         await asyncio.to_thread(db.commit)
@@ -267,7 +271,7 @@ async def _execute_claimed(db: Session, user: str, p: BuyPlan, acc: Account, pro
     if recheck["verdict"] == "warn" and p.verdict != "warn":
         await asyncio.to_thread(_send_back_through_warn_flow, db, p, recheck, clock())
     try:
-        pay_for_paper_buy(acc, p.quantity * price)
+        pay_for_paper_buy(acc, await converted(provider, cost, currency, acc.currency))
     except InsufficientPaperCashError as e:
         raise HTTPException(409, {"message": str(e), "check": recheck}) from e
     h = Holding(user_id=user, account_id=p.account_id, symbol=p.symbol, quantity=p.quantity, avg_cost=price)

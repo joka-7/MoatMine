@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Analysts, api, Company, Dividends, Earning, NewsItem, NewsSummary } from "@/lib/api";
+import { currencyOf } from "@/lib/calc/currency";
 import { compactMoney, date, money, num, pct, tone } from "@/lib/format";
 import { webUrl } from "@/lib/safeUrl";
 import { useI18n, type MessageKey } from "@/lib/i18n";
@@ -20,7 +21,7 @@ export function CompanyCard({ symbol }: { symbol: string }) {
   const facts: [MessageKey, React.ReactNode][] = [
     ["stock.company.sector", c.sector && ts(c.sector)], ["stock.company.industry", c.industry && ts(c.industry)], ["stock.company.exchange", c.exchange], ["stock.company.country", c.country],
     ["stock.company.employees", c.employees ? c.employees.toLocaleString() : null], ["stock.company.ceo", c.ceo], ["stock.company.ipo", c.ipo],
-    ["stock.company.marketCap", c.market_cap ? compactMoney(c.market_cap * 1e6) : null],
+    ["stock.company.marketCap", c.market_cap ? compactMoney(c.market_cap * 1e6, currencyOf(symbol)) : null],
     ["stock.company.website", c.website && webUrl(c.website) ? <a href={webUrl(c.website)} target="_blank" rel="noreferrer" style={{ textDecoration: "underline" }}>{c.website.replace(/^https?:\/\//, "")}</a> : null],
   ];
   return (
@@ -104,7 +105,7 @@ export function DividendsPanel({ symbol }: { symbol: string }) {
             <BarChart data={divs}>
               <XAxis dataKey="date" {...AX} tickFormatter={(d: string) => d.slice(0, 7)} />
               <YAxis {...AX} />
-              <Tooltip contentStyle={TT} formatter={(x: number) => money(x)} cursor={{ fill: "var(--chart-cursor)" }} />
+              <Tooltip contentStyle={TT} formatter={(x: number) => money(x, currencyOf(symbol))} cursor={{ fill: "var(--chart-cursor)" }} />
               <Bar dataKey="amount" name={t("stock.dividends.dividend")} fill="var(--up)" fillOpacity={0.75} radius={[3, 3, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
@@ -168,12 +169,12 @@ export function AnalystsPanel({ symbol }: { symbol: string }) {
         {!pt ? <div className="empty">{t("stock.analysts.noTarget")}</div> : (
           <>
             <div className="grid g3" style={{ marginBottom: 16 }}>
-              <div className="stat"><div className="label">{t("stock.analysts.low")}</div><div className="value" style={{ fontSize: 18 }}>{money(pt.low)}</div></div>
-              <div className="stat"><div className="label">{t("stock.analysts.consensus")}</div><div className="value" style={{ fontSize: 18 }}>{money(pt.mean)}</div>
+              <div className="stat"><div className="label">{t("stock.analysts.low")}</div><div className="value" style={{ fontSize: 18 }}>{money(pt.low, currencyOf(symbol))}</div></div>
+              <div className="stat"><div className="label">{t("stock.analysts.consensus")}</div><div className="value" style={{ fontSize: 18 }}>{money(pt.mean, currencyOf(symbol))}</div>
                 <div className={`delta ${tone(pt.upside_pct)}`}>{t("stock.analysts.vsPrice", { pct: pct(pt.upside_pct) })}</div></div>
-              <div className="stat"><div className="label">{t("stock.analysts.high")}</div><div className="value" style={{ fontSize: 18 }}>{money(pt.high)}</div></div>
+              <div className="stat"><div className="label">{t("stock.analysts.high")}</div><div className="value" style={{ fontSize: 18 }}>{money(pt.high, currencyOf(symbol))}</div></div>
             </div>
-            {pt.low != null && pt.high != null && data && <TargetRange low={pt.low} high={pt.high} mean={pt.mean ?? 0} price={data.price} />}
+            {pt.low != null && pt.high != null && data && <TargetRange low={pt.low} high={pt.high} mean={pt.mean ?? 0} price={data.price} currency={currencyOf(symbol)} />}
             {pt.updated && <div className="sub" style={{ fontSize: 11, marginTop: 8 }}>{t("stock.analysts.updated", { date: pt.updated })}</div>}
           </>
         )}
@@ -182,7 +183,7 @@ export function AnalystsPanel({ symbol }: { symbol: string }) {
   );
 }
 
-function TargetRange({ low, high, mean, price }: { low: number; high: number; mean: number; price: number }) {
+function TargetRange({ low, high, mean, price, currency }: { low: number; high: number; mean: number; price: number; currency: string }) {
   const { t } = useI18n();
   const lo = Math.min(low, price) * 0.97, hi = Math.max(high, price) * 1.03;
   const at = (x: number) => `${((x - lo) / (hi - lo)) * 100}%`;
@@ -191,7 +192,7 @@ function TargetRange({ low, high, mean, price }: { low: number; high: number; me
       <div style={{ position: "absolute", top: 20, left: at(low), width: `calc(${at(high)} - ${at(low)})`, height: 6, borderRadius: 3, background: "color-mix(in srgb, var(--accent) 35%, transparent)" }} />
       <div title={t("stock.analysts.consensusMark")} style={{ position: "absolute", top: 14, left: at(mean), width: 2, height: 18, marginLeft: -1, background: "var(--accent)" }} />
       <div title={t("stock.analysts.priceMark")} style={{ position: "absolute", top: 16, left: at(price), width: 14, height: 14, marginLeft: -7, borderRadius: 99, background: "var(--text)" }} />
-      <div className="sub" style={{ position: "absolute", top: 34, left: at(price), transform: "translateX(-50%)", fontSize: 11 }}>{t("stock.analysts.now", { price: money(price) })}</div>
+      <div className="sub" style={{ position: "absolute", top: 34, left: at(price), transform: "translateX(-50%)", fontSize: 11 }}>{t("stock.analysts.now", { price: money(price, currency) })}</div>
     </div>
   );
 }

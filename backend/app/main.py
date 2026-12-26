@@ -33,7 +33,22 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         yield
 
 
-app = FastAPI(title="MoatMine API", version="0.5.0", lifespan=lifespan)
+def docs_urls(auth_mode: str) -> dict[str, str | None]:
+    """Where FastAPI serves its schema and interactive docs: nowhere in production, where they only help an attacker map the API."""
+    if auth_mode == "dev":
+        return {"openapi_url": "/openapi.json", "docs_url": "/docs", "redoc_url": "/redoc"}
+    return {"openapi_url": None, "docs_url": None, "redoc_url": None}
+
+
+app = FastAPI(title="MoatMine API", version="0.5.0", lifespan=lifespan, **docs_urls(get_settings().auth_mode))  # type: ignore[arg-type]
+
+SECURITY_HEADERS = {
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "no-referrer",
+    "Cache-Control": "no-store",  # answers hold a user's portfolio
+    "Strict-Transport-Security": "max-age=31536000",
+}
 
 app.add_middleware(
     CORSMiddleware,
@@ -69,7 +84,9 @@ async def tag_request(request: Request, call_next: Callable[[Request], Awaitable
     finally:
         request_id.reset(token)
     response.headers["X-Request-ID"] = rid
+    response.headers.update(SECURITY_HEADERS)
     return response
+
 
 for r in (portfolio.router, stocks.router, stocks.feed_router, watchlist.router, targets.router, ai.router, safety.router, me.router, screener.router, internal.router):
     app.include_router(r)

@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "../api";
 import { setLocalMode } from "../localMode";
 import { LocalStore, MemoryBackend } from "../store";
-import { addAccount, addHolding, getPortfolio, listAccounts, removeAccount, removeHolding } from "./portfolio";
+import { addAccount, addHolding, getPortfolio, listAccounts, removeAccount, removeHolding, updateCash, updateHolding } from "./portfolio";
 
 let store = new LocalStore(new MemoryBackend());
 vi.mock("../api", () => ({ api: vi.fn() }));
@@ -49,6 +49,25 @@ describe("addAccount", () => {
 });
 
 describe("addHolding and getPortfolio", () => {
+  it("adds shekel positions and cash up in dollars, and fails rather than guess when rates are missing", async () => {
+    setLocalMode(true);
+    await store.put("accounts", { id: "a", name: "Bank", broker: "manual", currency: "ILS", cash: 1000, createdAt: "2026-01-01T00:00:00Z" });
+    await store.put("holdings", { id: "h", accountId: "a", symbol: "TEVA.TA", quantity: 100, avgCost: 50, openedAt: "2026-01-01T00:00:00Z" });
+    const quotes = quoteFor({ "TEVA.TA": 60 });
+    mockedApi.mockImplementation(async (path: string) => (path === "/fx" ? { as_of: "2026-01-02", source: "ecb", rates: { ILS: 0.25 } } : quotes(path)));
+    expect(await getPortfolio("real", true)).toMatchObject({ holdings: [{ price: 60, value: 1500 }], totals: { cash: 250, net_worth: 1750 } });
+
+    mockedApi.mockImplementation(quotes); // no answer for /fx
+    await expect(getPortfolio("real", true)).rejects.toThrow("no price");
+  });
+
+  it("does not ask for rates when everything is in dollars", async () => {
+    setLocalMode(true);
+    await addAccount(account);
+    await getPortfolio("real", true);
+    expect(mockedApi).not.toHaveBeenCalled();
+  });
+
   it("values local positions with quotes fetched by symbol, listing a symbol without a price as unpriced", async () => {
     setLocalMode(true);
     await addAccount(account);
@@ -112,5 +131,34 @@ describe("removeAccount and removeHolding", () => {
     await removeHolding(await onlyId("holdings"));
     expect(await store.list("holdings")).toEqual([]);
     expect(await store.list("accounts")).toHaveLength(1);
+  });
+});
+
+describe("updateHolding", () => {
+  it("patches the server when local mode is off", async () => {
+    await updateHolding(7, { quantity: 3, avg_cost: 90 });
+    expect(mockedApi).toHaveBeenCalledWith("/holdings/7", { method: "PATCH", json: { quantity: 3, avg_cost: 90 } });
+  });
+
+  it("changes quantity and cost on the device and keeps the rest", async () => {
+    setLocalMode(true);
+    await addAccount(account);
+    mockedApi.mockImplementation(quoteFor({ AAPL: 100 }) as never);
+    await addHolding({ account_id: await onlyId("accounts"), symbol: "AAPL", quantity: 1, avg_cost: 80 });
+    await updateHolding(await onlyId("holdings"), { quantity: 3, avg_cost: 90 });
+    expect(await store.list("holdings")).toMatchObject([{ symbol: "AAPL", quantity: 3, avgCost: 90 }]);
+    await expect(updateHolding("gone", { quantity: 1, avg_cost: 1 })).rejects.toThrow("no longer exists");
+  });
+});
+
+describe("updateCash", () => {
+  it("sends the whole account to the server, and changes only the cash on the device", async () => {
+    await updateCash({ id: 4, ...account }, 900);
+    expect(mockedApi).toHaveBeenCalledWith("/accounts/4", { method: "PUT", json: { ...account, cash: 900 } });
+
+    setLocalMode(true);
+    await addAccount(account);
+    await updateCash({ id: await onlyId("accounts"), ...account }, 900);
+    expect(await listAccounts(true)).toMatchObject([{ name: "Main", cash: 900 }]);
   });
 });

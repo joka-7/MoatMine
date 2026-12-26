@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Bar, BarChart, Cell, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Valuation, ValModel } from "@/lib/api";
+import { currencyOf } from "@/lib/calc/currency";
 import { money, num, pct, share, tone } from "@/lib/format";
 import { useApi } from "@/lib/useApi";
 import { isSampleData } from "@/lib/dataSource";
@@ -75,6 +76,7 @@ const labelOf = (t: I18n["t"], labels: Record<string, MessageKey>, raw: string) 
 
 export default function ValuationPanel({ symbol }: { symbol: string }) {
   const { t, ts } = useI18n();
+  const price = (n: number | null | undefined) => money(n, currencyOf(symbol));
   const blank = Object.fromEntries(FIELDS.map((f) => [f.key, String(f.def)]));
   const [form, setForm] = useState<Record<string, string>>(blank);
   const [query, setQuery] = useState("");
@@ -93,10 +95,10 @@ export default function ValuationPanel({ symbol }: { symbol: string }) {
       {error && <div className="err">{error}</div>}
 
       <div className="grid g4">
-        <Tile label={t("common.price")} value={money(v?.price)} />
-        <Tile label={t("stock.val.fairValue", { n: s?.models_used ?? 0 })} value={money(s?.fair_value)}
-          sub={s?.low ? t("stock.val.range", { low: money(s.low), high: money(s.high) }) : undefined} />
-        <Tile label={t("stock.val.buyBelow", { pct: form.margin_of_safety || 25 })} value={money(s?.buy_below)} />
+        <Tile label={t("common.price")} value={price(v?.price)} />
+        <Tile label={t("stock.val.fairValue", { n: s?.models_used ?? 0 })} value={price(s?.fair_value)}
+          sub={s?.low ? t("stock.val.range", { low: price(s.low), high: price(s.high) }) : undefined} />
+        <Tile label={t("stock.val.buyBelow", { pct: form.margin_of_safety || 25 })} value={price(s?.buy_below)} />
         <Tile label={t("stock.val.upside")} value={pct(s?.upside_pct)} tone={tone(s?.upside_pct)}
           sub={s && <span className={`chip ${VERDICT_TONE[s.verdict] ?? ""}`}>{labelOf(t, VERDICT, s.verdict)}</span>} />
       </div>
@@ -108,9 +110,9 @@ export default function ValuationPanel({ symbol }: { symbol: string }) {
             <div style={{ height: Math.max(180, chart.length * 34) }}>
               <ResponsiveContainer>
                 <BarChart data={chart} layout="vertical" margin={{ left: 40, right: 24 }}>
-                  <XAxis type="number" stroke="var(--chart-axis)" fontSize={11} tickFormatter={(x) => `$${x}`} />
+                  <XAxis type="number" stroke="var(--chart-axis)" fontSize={11} tickFormatter={(x: number) => money(x, currencyOf(symbol), 0)} />
                   <YAxis type="category" dataKey="name" stroke="var(--chart-axis)" fontSize={12} width={150} tickLine={false} axisLine={false} />
-                  <Tooltip formatter={(x: number) => money(x)} cursor={{ fill: "var(--chart-cursor)" }}
+                  <Tooltip formatter={(x: number) => price(x)} cursor={{ fill: "var(--chart-cursor)" }}
                     contentStyle={{ background: "var(--chart-tooltip-bg)", border: "1px solid var(--chart-tooltip-border)", borderRadius: 8 }} />
                   <Bar dataKey="value" radius={[0, 4, 4, 0]}>
                     {chart.map((c, i) => <Cell key={i} fill={v && c.value >= v.price ? "var(--up)" : "var(--down)"} fillOpacity={0.75} />)}
@@ -133,7 +135,7 @@ export default function ValuationPanel({ symbol }: { symbol: string }) {
                 {v?.models.map((m) => (
                   <tr key={m.key} style={{ opacity: m.value ? 1 : 0.55 }}>
                     <td>{modelName(t, m)}</td>
-                    <td className="n">{money(m.value)}</td>
+                    <td className="n">{price(m.value)}</td>
                     <td className={`n ${tone(m.upside_pct)}`}>{pct(m.upside_pct)}</td>
                     <td className="sub" style={{ fontSize: 12 }}>{ts(m.skipped ?? m.formula)}</td>
                   </tr>
@@ -201,7 +203,7 @@ export default function ValuationPanel({ symbol }: { symbol: string }) {
           <h2>{t("stock.val.inputs")}</h2>
           {INPUTS.map(([k, label, kind]) => {
             const x = v?.inputs[k];
-            return <KV key={k} label={t(label)} value={kind === "money" ? money(x) : kind === "pct" ? share(x) : num(x, 0)} />;
+            return <KV key={k} label={t(label)} value={kind === "money" ? price(x) : kind === "pct" ? share(x) : num(x, 0)} />;
           })}
           {v && <div className="sub" style={{ fontSize: 11, marginTop: 6 }}>{t(isSampleData(v.data_source) ? "stock.val.sourceSample" : "stock.val.source", { source: v.data_source })}</div>}
         </div>

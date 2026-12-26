@@ -1,4 +1,4 @@
-import { runWithTools, type AgentConfig } from "modeldispatcher-browser-agent";
+import { applyModelReplacement, runWithTools, type AgentConfig } from "modeldispatcher-browser-agent";
 import type { ChatMsg, RiskProfile } from "../api";
 import { getProfile } from "../data/riskProfile";
 import { deviceTools } from "./deviceTools";
@@ -37,6 +37,8 @@ export interface DeviceChatReply {
   readonly content: string;
   readonly model: string;
   readonly toolsUsed: readonly string[];
+  /** The config to keep: the one passed in, or a copy with the models their provider shut down replaced. */
+  readonly config: AgentConfig;
 }
 
 /**
@@ -55,10 +57,11 @@ export async function deviceChat(
 ): Promise<DeviceChatReply> {
   const userSaid = [...messages].reverse().find((m) => m.role === "user")?.content ?? "";
   const system = `${SYSTEM_PROMPT}${ANSWER_IN[language]}\n${rulesContext(await getProfile(true), symbol)}`;
+  let current = config;
   const out = await runWithTools(
     config,
     messages.map(({ role, content }) => ({ role, content })),
-    { tools: deviceTools(userSaid), systemInstruction: system, maxTokens: 2048 },
+    { tools: deviceTools(userSaid), systemInstruction: system, maxTokens: 2048, onModelReplaced: (r) => { current = applyModelReplacement(current, r); } },
   );
-  return { content: out.text, model: `${out.provider}/${out.model}`, toolsUsed: out.toolsUsed };
+  return { content: out.text, model: `${out.provider}/${out.model}`, toolsUsed: out.toolsUsed, config: current };
 }

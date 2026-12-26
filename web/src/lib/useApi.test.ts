@@ -51,4 +51,23 @@ describe("useApi", () => {
     await waitFor(() => expect(result.current.error).toBe("API down"));
     expect(result.current.data).toBeNull();
   });
+
+  it("reloads on the refresh interval, but not while the app is in the background", async () => {
+    vi.useFakeTimers();
+    const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+    mockedApi.mockResolvedValue("quote");
+    renderHook(() => useApi<string>("/quote", { refreshMs: 60_000 }));
+    await act(async () => vi.advanceTimersByTimeAsync(60_000));
+    expect(mockedApi).toHaveBeenCalledTimes(2);
+
+    visibility.mockReturnValue("hidden");
+    await act(async () => vi.advanceTimersByTimeAsync(180_000));
+    expect(mockedApi).toHaveBeenCalledTimes(2);
+
+    visibility.mockReturnValue("visible");
+    await act(async () => { document.dispatchEvent(new Event("visibilitychange")); });
+    expect(mockedApi).toHaveBeenCalledTimes(3);
+    visibility.mockRestore();
+    vi.useRealTimers();
+  });
 });
