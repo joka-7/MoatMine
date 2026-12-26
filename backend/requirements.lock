@@ -100,7 +100,7 @@ mcp==2.3.0
     # via -r requirements.txt
 mcp-types==2.3.0
     # via mcp
-model-dispatcher==0.6.7
+model-dispatcher==0.7.4
     # via -r requirements.txt
 numpy==2.5.5
     # via
