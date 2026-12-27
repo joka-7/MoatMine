@@ -225,6 +225,10 @@ Other errors:
   - A failed Yahoo call falls back to the primary provider. yfinance raises many unrelated
     types, so `YahooProvider` wraps every failure in `YahooError` (a `MarketDataError`) with the
     original as its cause, which `describe_error` logs as `cause`.
+  - yfinance repeats a dropped connection or timeout once (`CONNECTION_RETRIES`), not a 4xx. When
+    Yahoo refuses a summary (401), yfinance only logs it; the provider asks once more, then raises
+    `SummaryWithheldError`, remembered for a minute. The router falls back, and a Tel Aviv
+    profile or its ratios come back blank.
   - A failed or empty quote marks the holding `stale`. Totals list it under `unpriced`, the buy
     check warns, and PAPI targets report `no_data` instead of 0% P/L.
   - A failed sector lookup counts as `Unknown`.

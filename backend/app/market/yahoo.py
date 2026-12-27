@@ -18,6 +18,7 @@ from app.cache import ttl_cache
 from app.errors import MarketDataError
 from app.jsontypes import JSONDict
 from app.market.base import Candle, Quote
+from app.market.retry import Sleep
 from app.market.statements import Annual, fundamentals_from, history_rows
 
 logger = logging.getLogger(__name__)
@@ -27,11 +28,17 @@ T = TypeVar("T")
 # Yahoo quotes some exchanges in a minor unit; the app shows the major one
 SUBUNITS = {"ILA": ("ILS", 0.01), "GBp": ("GBP", 0.01), "ZAc": ("ZAR", 0.01)}
 RECENT_DAYS = 10  # spans the longest holiday closure, so there are two closes to compare
+CONNECTION_RETRIES = 1  # a dropped connection or timeout is repeated once by yfinance, a second later
+SUMMARY_RETRY_SECONDS = 1.0
 M = 1_000_000  # Yahoo returns raw currency units; the app works in millions
 
 
 class YahooError(MarketDataError):
     """A yfinance call failed: network, rate limit, or Yahoo changed its reply. The router falls back."""
+
+
+class SummaryWithheldError(YahooError):
+    """Yahoo answered without a summary, twice: it refused the request, or doesn't know the symbol."""
 
 
 def is_tase(symbol: str) -> bool:
@@ -62,7 +69,9 @@ class PriceHistory:
 class YahooClient(Protocol):
     """The yfinance reads the provider uses, as plain Python values. Blocking; tests pass a fake."""
 
-    def info(self, symbol: str) -> JSONDict: ...
+    def info(self, symbol: str) -> JSONDict:
+        """Yahoo's summary, or {} when Yahoo withholds it or doesn't know the symbol."""
+        ...
 
     def daily(self, symbol: str, start: date, end: date) -> PriceHistory: ...
 
@@ -160,11 +169,17 @@ def annual_from_frames(*statements: tuple[object, dict[str, tuple[str, ...]]]) -
 class YFinanceClient:
     """The real YahooClient, over yfinance (imported here so tests never load it)."""
 
+    def __init__(self) -> None:
+        import yfinance as yf
+
+        yf.config.network.retries = CONNECTION_RETRIES
+
     def info(self, symbol: str) -> JSONDict:
         import yfinance as yf
 
         info = yf.Ticker(symbol).info
-        return dict(info) if isinstance(info, dict) else {}
+        # yfinance only logs a refusal (401) and returns what is left; every real summary has its symbol
+        return dict(info) if isinstance(info, dict) and "symbol" in info else {}
 
     def daily(self, symbol: str, start: date, end: date) -> PriceHistory:
         import yfinance as yf
@@ -212,9 +227,21 @@ def _split_ratio(v: float) -> str:
     return f"{v:g}:1" if v >= 1 else f"1:{1 / v:g}"
 
 
+@ttl_cache(60)  # a refusal is soon asked about again, without every part of a page repeating it
+async def _asked_twice(provider: "YahooProvider", symbol: str) -> JSONDict:
+    info = await provider.fresh_info(symbol)
+    if info:
+        return info
+    await provider.sleep(SUMMARY_RETRY_SECONDS)
+    return await provider.fresh_info(symbol)
+
+
 @ttl_cache(3600)  # one company page reads info three times (profile, dividends, targets)
 async def _cached_info(provider: "YahooProvider", symbol: str) -> JSONDict:
-    return await provider.fresh_info(symbol)
+    info = await _asked_twice(provider, symbol)
+    if not info:
+        raise SummaryWithheldError(f"yahoo has no summary for {symbol}")
+    return info
 
 
 @ttl_cache(12 * 3600)  # statements change once a quarter at most
@@ -225,8 +252,9 @@ async def _cached_annual(provider: "YahooProvider", symbol: str) -> Annual:
 class YahooProvider:
     name = "yahoo"
 
-    def __init__(self, client: YahooClient | None = None):
+    def __init__(self, client: YahooClient | None = None, sleep: Sleep = asyncio.sleep):
         self._client: YahooClient = client or YFinanceClient()
+        self.sleep = sleep
         self._opening = asyncio.Lock()
         self._opened = False
 
@@ -250,11 +278,24 @@ class YahooProvider:
 
     async def _info(self, symbol: str, fresh: bool = False) -> tuple[JSONDict, str | None, float]:
         """Yahoo's info for `symbol` (up to an hour old unless `fresh`), the currency to show, and
-        the factor that converts its prices to it."""
+        the factor that converts its prices to it.
+
+        Raises:
+            SummaryWithheldError: there is none, unless `fresh`, which returns it blank.
+            YahooError: the call failed.
+        """
         info = await (self.fresh_info(symbol) if fresh else _cached_info(self, symbol))
         currency = info.get("currency")
         major, factor = _major_unit(symbol, currency if isinstance(currency, str) else None)
         return info, major, factor
+
+    async def _info_or_blank(self, symbol: str) -> tuple[JSONDict, str | None, float]:
+        """`_info`, blank instead of failing, for what no other provider has for Tel Aviv and indices."""
+        try:
+            return await self._info(symbol)
+        except SummaryWithheldError:
+            logger.warning("yahoo summary withheld; showing blanks", extra={"symbol": symbol})
+            return {}, None, 1.0
 
     async def quote(self, symbol: str) -> Quote:
         """The current price; when Yahoo withholds its summary, the last daily close (`ts` says from when).
@@ -305,7 +346,7 @@ class YahooProvider:
         ]
 
     async def profile(self, symbol: str) -> JSONDict:
-        info, currency, factor = await self._info(symbol)
+        info, currency, factor = await self._info_or_blank(symbol)
         price = _num(info.get("regularMarketPrice")) or _num(info.get("currentPrice"))
         shares = _num(info.get("sharesOutstanding"))
         return {
@@ -324,7 +365,7 @@ class YahooProvider:
         return currency is not None and info.get("financialCurrency") == currency
 
     async def metrics(self, symbol: str) -> dict[str, float | None]:
-        info, currency, factor = await self._info(symbol)
+        info, currency, factor = await self._info_or_blank(symbol)
 
         def pct(key: str) -> float | None:  # Yahoo gives fractions (0.25); the app shows percent
             v = _num(info.get(key))

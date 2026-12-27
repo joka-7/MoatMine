@@ -20,6 +20,7 @@ from app.market.yahoo import (
     PriceHistory,
     YahooError,
     YahooProvider,
+    YFinanceClient,
     annual_from_frames,
     bars_from_frame,
     events_from_series,
@@ -263,3 +264,62 @@ def test_quote_uses_the_last_daily_close_when_the_summary_has_no_price(symbol, p
     bars: list[Candle] = [{"t": _ts(day), "o": c, "h": c, "l": c, "c": c, "v": 0} for day, c in (("2026-01-04", 5000), ("2026-01-05", 6000))]
     q = run(FakeClient(info={}, history=PriceHistory("ILA", bars)), "quote", symbol)
     assert (q["price"], q["change"], q["change_pct"], q["ts"]) == (price, change, 20.0, _ts("2026-01-05"))
+
+
+class Refusing(FakeClient):
+    """Yahoo withholds the first `refusals` summaries, as when it answers 401."""
+
+    def __init__(self, refusals: int):
+        super().__init__(TASE_INFO, dividends=[(date(2026, 1, 5), 150.0)])
+        self.refusals, self.asked = refusals, 0
+
+    def info(self, symbol: str) -> JSONDict:
+        self.asked += 1
+        return {} if self.asked <= self.refusals else super().info(symbol)
+
+
+async def _no_wait(_: float) -> None:
+    return None
+
+
+def test_a_withheld_summary_is_asked_for_once_more():
+    client = Refusing(1)
+    dividends = asyncio.run(YahooProvider(client, sleep=_no_wait).dividends("TEVA.TA"))
+    assert dividends == [{"date": "2026-01-05", "amount": 1.5}] and client.asked == 2
+
+
+@pytest.mark.parametrize("method", ["company", "dividends", "fundamentals"])
+def test_without_a_summary_these_fail_so_the_router_falls_back(method):
+    """Dividends most of all: without the currency, agorot would pass for shekels."""
+    with pytest.raises(YahooError):
+        asyncio.run(getattr(YahooProvider(Refusing(99), sleep=_no_wait), method)("TEVA.TA"))
+
+
+def test_profile_and_metrics_are_blank_without_a_summary():
+    provider = YahooProvider(Refusing(99), sleep=_no_wait)
+    assert asyncio.run(provider.profile("TEVA.TA"))["name"] == "TEVA.TA"
+    assert set(asyncio.run(provider.metrics("TEVA.TA")).values()) == {None}
+
+
+def test_a_withheld_summary_is_remembered_for_a_minute_not_an_hour(monkeypatch):
+    client = Refusing(2)
+    provider = YahooProvider(client, sleep=_no_wait)
+
+    async def company() -> JSONDict:
+        return await provider.company("TEVA.TA")
+
+    for _ in range(2):  # the second page view doesn't ask Yahoo again
+        with pytest.raises(YahooError):
+            asyncio.run(company())
+    assert client.asked == 2
+    later = time.monotonic() + 61
+    monkeypatch.setattr(cache.get, "__defaults__", (lambda: later,))
+    assert asyncio.run(company())["description"] == TASE_INFO.get("longBusinessSummary", "") and client.asked == 3
+
+
+def test_the_real_client_repeats_a_dropped_connection_and_blanks_a_withheld_summary(monkeypatch):
+    yf = pytest.importorskip("yfinance")
+    monkeypatch.setattr(yf, "Ticker", lambda symbol: type("T", (), {"info": {"trailingPegRatio": None}}))
+    client = YFinanceClient()
+    assert yf.config.network.retries == 1
+    assert client.info("AAPL") == {}
