@@ -3,6 +3,7 @@ import AppHeader from "@/components/AppHeader";
 import AuthShell from "@/components/AuthShell";
 import LocalAlertsRunner from "@/components/LocalAlertsRunner";
 import Nav from "@/components/Nav";
+import ServerWakeNotice from "@/components/ServerWakeNotice";
 import { LanguageProvider } from "@/lib/i18n";
 import { ThemeProvider } from "@/lib/theme";
 import "modeldispatcher-react-ui/styles.css";
@@ -24,6 +25,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                 <Nav />
                 <div className="content">
                   <AppHeader />
+                  <ServerWakeNotice />
                   <main id="main">{children}</main>
                 </div>
                 <LocalAlertsRunner />

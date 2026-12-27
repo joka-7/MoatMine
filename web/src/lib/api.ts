@@ -5,6 +5,7 @@ import type { components } from "./api-schema";
 import type { FxRates } from "./calc/currency";
 import { FIREBASE_CONFIGURED, firebaseAuth } from "./firebase";
 import { serverText } from "./i18n/current";
+import { untilAwake } from "./serverWake";
 
 // One client for the web app (GitHub Pages) and the desktop and Android apps (Tauri): all call the Render API.
 const DEFAULT_API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
@@ -54,7 +55,7 @@ export async function apiWithHeaders<T = unknown>(
   init: RequestInit & { json?: unknown } = {},
 ): Promise<{ data: T; headers: Headers }> {
   const { json, headers, ...rest } = init;
-  const res = await fetch(apiBase() + path, {
+  const request = async () => fetch(apiBase() + path, {
     ...rest,
     headers: {
       Authorization: `Bearer ${await authToken()}`,
@@ -63,6 +64,7 @@ export async function apiWithHeaders<T = unknown>(
     },
     body: json !== undefined ? JSON.stringify(json) : rest.body,
   });
+  const res = await ((init.method ?? "GET") === "GET" ? untilAwake(request) : request());
   if (!res.ok) {
     let msg = res.statusText;
     let detail: unknown;

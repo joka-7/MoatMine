@@ -15,6 +15,7 @@ export const en = {
   "common.portfolio": "portfolio",
   "common.notAdvice": "Information, not financial advice.",
   "common.apiUnreachable": "Can't reach the API: {error}. Check Settings → API URL.",
+  "common.serverWaking": "The server is waking up after a quiet spell. This takes about a minute, and your data will appear by itself.",
 } as const;
 
 export const he: { readonly [K in keyof typeof en]: string } = {
@@ -33,4 +34,5 @@ export const he: { readonly [K in keyof typeof en]: string } = {
   "common.portfolio": "תיק",
   "common.notAdvice": "מידע בלבד, לא ייעוץ השקעות.",
   "common.apiUnreachable": "אין חיבור לשרת: {error}. בדקו בהגדרות ← כתובת השרת.",
+  "common.serverWaking": "השרת מתעורר אחרי זמן בלי שימוש. זה לוקח בערך דקה, והנתונים יופיעו לבד.",
 };

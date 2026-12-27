@@ -54,6 +54,9 @@ and the logic that isn't obvious, see [`LLD.md`](LLD.md).
   follow the user to another device; signing out deletes the conversations.
 - **Fresh data.** `useLoader`/`useApi` take `refreshMs`: they reload on that interval while the page
   is visible, and when the user comes back to it.
+- **Sleeping server.** When the API can't be reached at all, `untilAwake` (`web/src/lib/serverWake.ts`)
+  repeats reads every five seconds for up to two minutes and `ServerWakeNotice` says why the page is
+  waiting. Changes are never repeated, since they could be applied twice.
 - **First-run intro and Learn pages.** A new browser is sent from the dashboard to a six-step tour
   at `/welcome` once (`web/src/app/welcome/page.tsx`, `web/src/lib/useIntroSeen.ts`; replayable from
   Settings). `/learn` holds seven finance modules; each lesson has expandable more details and

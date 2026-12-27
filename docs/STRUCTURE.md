@@ -361,6 +361,7 @@ MoatMine/
 │   │   │   ├── ResearchPanels.tsx                # Company card, earnings, dividends, analysts and news panels
 │   │   │   ├── SafetyBits.tsx                    # Grade badge, score ring and safety-check result view
 │   │   │   ├── SafetyPanel.tsx                   # Stock safety report, AI analyzer and the buy check / buy plan form
+│   │   │   ├── ServerWakeNotice.tsx
 │   │   │   ├── SignInForm.test.tsx
 │   │   │   ├── SignInForm.tsx                    # Sign-in screen: email/password (create, reset) everywhere, Google in browsers…
 │   │   │   ├── StockScreener.test.tsx
@@ -506,6 +507,8 @@ MoatMine/
 │   │   │   ├── safeUrl.ts                        # WebUrl: keeps a provider's link only if it is http(s), so javascript: links…
 │   │   │   ├── safetyComponents.test.ts
 │   │   │   ├── safetyComponents.ts               # Plain-language line and readable value for each part of the safety score
+│   │   │   ├── serverWake.test.tsx
+│   │   │   ├── serverWake.ts
 │   │   │   ├── theme.test.tsx
 │   │   │   ├── theme.tsx
 │   │   │   ├── useApi.test.ts
