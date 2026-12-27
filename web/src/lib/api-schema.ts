@@ -348,7 +348,7 @@ export interface paths {
          * Delete Data
          * @description Delete the signed-in user's portfolio data for good and return how many rows of each kind went.
          *
-         *     Accounts, positions, buy plans, watchlist, notes, targets, alerts and the risk profile. AI
+         *     Accounts, positions, buy plans, watchlist and its lists, notes, targets, alerts and the risk profile. AI
          *     settings and MCP tokens are kept.
          */
         delete: operations["delete_data_me_data_delete"];
@@ -928,6 +928,69 @@ export interface paths {
         post?: never;
         /** Delete Target */
         delete: operations["delete_target_targets__target_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/watch-lists": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Lists */
+        get: operations["list_lists_watch_lists_get"];
+        put?: never;
+        /** Create List */
+        post: operations["create_list_watch_lists_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/watch-lists/{list_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Rename List */
+        put: operations["rename_list_watch_lists__list_id__put"];
+        post?: never;
+        /**
+         * Delete List
+         * @description Delete the list only: its stocks stay on the watchlist.
+         */
+        delete: operations["delete_list_watch_lists__list_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/watch-lists/{list_id}/symbols/{symbol}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Add Symbol
+         * @description Put a stock on the list, watching it first if it isn't watched yet. Repeating it changes nothing.
+         */
+        put: operations["add_symbol_watch_lists__list_id__symbols__symbol__put"];
+        post?: never;
+        /**
+         * Remove Symbol
+         * @description Take a stock off the list; it stays on the watchlist.
+         */
+        delete: operations["remove_symbol_watch_lists__list_id__symbols__symbol__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1515,6 +1578,20 @@ export interface components {
             note: string;
             /** Symbol */
             symbol: string;
+        };
+        /** WatchListIn */
+        WatchListIn: {
+            /** Name */
+            name: string;
+        };
+        /** WatchListOut */
+        WatchListOut: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Symbols */
+            symbols: string[];
         };
         /** WatchOut */
         WatchOut: {
@@ -3271,6 +3348,183 @@ export interface operations {
             header?: never;
             path: {
                 target_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_lists_watch_lists_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WatchListOut"][];
+                };
+            };
+        };
+    };
+    create_list_watch_lists_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WatchListIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WatchListOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rename_list_watch_lists__list_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                list_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WatchListIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WatchListOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_list_watch_lists__list_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                list_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_symbol_watch_lists__list_id__symbols__symbol__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                list_id: number;
+                symbol: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_symbol_watch_lists__list_id__symbols__symbol__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                list_id: number;
+                symbol: string;
             };
             cookie?: never;
         };

@@ -112,6 +112,7 @@ MoatMine/
 │   │   │   ├── screener.py
 │   │   │   ├── stocks.py                         # /stocks: search, quote, candles (X-Data-Source), ratios, research data,…
 │   │   │   ├── targets.py                        # /targets CRUD and live PAPI evaluation (real money only); /alerts
+│   │   │   ├── watch_lists.py
 │   │   │   └── watchlist.py                      # /watchlist CRUD with live quotes and price-alert levels
 │   │   ├── safety/                               # Pure safety/risk maths plus the service that feeds it market data
 │   │   │   ├── __init__.py                       # Safety features: stock safety score, risk profile, buy checks, portfolio risk…
@@ -146,13 +147,15 @@ MoatMine/
 │   │   ├── seed.py                               # Demo data for local dev: python -m app.seed [user_id] (default user: dev)
 │   │   ├── targets.py                            # PAPI (Profit, Amount, Period, Intent) evaluation against MAMI (min/max)…
 │   │   ├── valuation.py                          # Value estimator: classic fair-value models, valuation indicators and quality…
+│   │   ├── watch_lists.py                        # Reading the user's watch lists, shared by the lists API and the data export.
 │   │   └── worker.py                             # Background worker (Render "Background Worker" service).
 │   ├── migrations/                               # Alembic environment and revisions
 │   │   ├── versions/                             # One file per schema revision
 │   │   │   ├── 0001_baseline_schema.py           # Baseline schema: every table as it stood when Alembic replaced create_all.
 │   │   │   ├── 0002_auto_target_loss_limit.py    # Stop mirroring the loss limit into the auto target's profit floor.
 │   │   │   ├── 0003_worker_heartbeat_alert_dedupe.py  # Worker heartbeat table, and one unread alert per condition enforced by a…
-│   │   │   └── 0004_mcp_token_email.py           # MCP tokens remember their owner's verified email, so the allow-list can be…
+│   │   │   ├── 0004_mcp_token_email.py           # MCP tokens remember their owner's verified email, so the allow-list can be…
+│   │   │   └── 0005_watch_lists.py               # Named lists the user sorts watched stocks into, and which stocks are on them.
 │   │   ├── env.py                                # Alembic environment: runs migrations against the app's own DATABASE_URL.
 │   │   └── script.py.mako                        # Template for new Alembic revisions
 │   ├── tests/                                    # Pytest suite (SQLite, mock market data, no network)
@@ -195,6 +198,7 @@ MoatMine/
 │   │   ├── test_targets.py                       # PAPI evaluation never turns a missing price into a plausible-looking number.
 │   │   ├── test_tools.py                         # The agent's tools hold model-supplied arguments to the same bounds as the…
 │   │   ├── test_valuation.py                     # Fair-value models and quality scores with hand-checkable numbers
+│   │   ├── test_watch_lists.py                   # Named watch lists: the /watch-lists routes and how they follow the watchlist.
 │   │   ├── test_worker.py                        # Worker isolates a failing user; failed sector lookups count as Unknown
 │   │   └── test_yahoo.py                         # Yahoo provider over a fake yfinance client (no network): mapping, units and…
 │   ├── .env.example                              # Every backend setting with safe local defaults (AUTH_MODE=dev, mock market…
@@ -369,7 +373,10 @@ MoatMine/
 │   │   │   ├── SymbolSearch.tsx                  # Stock search with a keyboard-friendly results list
 │   │   │   ├── ThemeSwitch.tsx
 │   │   │   ├── ValuationPanel.tsx                # Fair-value models with editable assumptions
-│   │   │   └── ValueChart.tsx                    # Holdings value over time for one book
+│   │   │   ├── ValueChart.tsx                    # Holdings value over time for one book
+│   │   │   ├── WatchListChoices.tsx
+│   │   │   ├── WatchListNameForm.tsx
+│   │   │   └── WatchListTabs.tsx
 │   │   ├── lib/                                  # API client, formatters and hooks
 │   │   │   ├── ai/
 │   │   │   │   ├── chatHistory.test.ts
@@ -417,6 +424,8 @@ MoatMine/
 │   │   │   │   ├── safetyCheck.ts
 │   │   │   │   ├── targets.test.ts
 │   │   │   │   ├── targets.ts
+│   │   │   │   ├── watchLists.test.ts
+│   │   │   │   ├── watchLists.ts
 │   │   │   │   ├── watchlist.test.ts
 │   │   │   │   └── watchlist.ts
 │   │   │   ├── i18n/                             # English and Hebrew: LanguageProvider/useI18n, one messages module per area,…

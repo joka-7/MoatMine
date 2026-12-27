@@ -109,6 +109,8 @@ export type Portfolio = {
   totals: { cash: number; invested_value: number; net_worth: number; cost: number; pnl: number; pnl_pct: number; day_change: number; unpriced: string[] };
 };
 export type WatchRow = { id: number | string; symbol: string; note: string; alert_above: number | null; alert_below: number | null; quote: Quote | null };
+/** `id` is a number for lists on the server and a string for lists kept on this device. */
+export type WatchList = Omit<Schemas["WatchListOut"], "id"> & { id: number | string };
 /** `id` is a number for notes on the server and a string for notes kept on this device. */
 export type Note = Omit<Schemas["NoteOut"], "id"> & { id: number | string };
 

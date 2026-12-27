@@ -38,6 +38,18 @@ export interface WatchRecord extends StoreRecord {
   readonly createdAt: string;
 }
 
+/** A named list the user sorts watched stocks into. */
+export interface WatchListRecord extends StoreRecord {
+  readonly name: string;
+  readonly createdAt: string;
+}
+
+/** One stock on one list. The id is made of both, so two devices adding the same stock make the same record. */
+export interface WatchListItemRecord extends StoreRecord {
+  readonly listId: string;
+  readonly symbol: string;
+}
+
 export interface NoteRecord extends StoreRecord {
   readonly symbol: string;
   readonly kind: string;
@@ -116,6 +128,8 @@ export interface RecordMap {
   readonly accounts: AccountRecord;
   readonly holdings: HoldingRecord;
   readonly watchlist: WatchRecord;
+  readonly watchLists: WatchListRecord;
+  readonly watchListItems: WatchListItemRecord;
   readonly notes: NoteRecord;
   readonly targets: TargetRecord;
   readonly alerts: AlertRecord;
@@ -126,7 +140,10 @@ export interface RecordMap {
 
 export type CollectionName = keyof RecordMap;
 
-export const COLLECTIONS = ["accounts", "holdings", "watchlist", "notes", "targets", "alerts", "plans", "riskProfile", "aiSettings"] as const satisfies readonly CollectionName[];
+export const COLLECTIONS = ["accounts", "holdings", "watchlist", "watchLists", "watchListItems", "notes", "targets", "alerts", "plans", "riskProfile", "aiSettings"] as const satisfies readonly CollectionName[];
+
+/** Collections that backups made before they existed don't have; such a backup is read as having none. */
+export const ADDED_LATER: ReadonlySet<CollectionName> = new Set(["watchLists", "watchListItems"]);
 
 /** The id of the one record in a single-record collection (`riskProfile`, `aiSettings`). */
 export const SINGLETON_ID = "me";

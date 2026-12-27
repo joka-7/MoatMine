@@ -182,8 +182,8 @@ sequenceDiagram
   - Neon's *direct* connection string, not its "-pooler" one: the migration lock below is a
     session-level advisory lock, which a transaction-mode pooler doesn't hold.
   - Neon suspends an idle database; `pool_pre_ping` (`app/db.py`) replaces connections it closed.
-  - All user data is in one schema (`app/models.py`): accounts, holdings, watchlist, stock
-    notes, targets, alerts, AI settings (encrypted), MCP tokens (hashed), risk profiles and buy
+  - All user data is in one schema (`app/models.py`): accounts, holdings, watchlist and
+    its named lists, stock notes, targets, alerts, AI settings (encrypted), MCP tokens (hashed), risk profiles and buy
     plans.
   - The schema is owned by Alembic (`backend/migrations/`). `render.yaml` runs
     `alembic upgrade head` in the API's start command (free instances have no pre-deploy step). A Postgres advisory lock in

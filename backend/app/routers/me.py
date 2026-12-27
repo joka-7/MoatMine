@@ -15,18 +15,30 @@ from sqlalchemy.orm import Session
 from app.auth import current_user
 from app.db import get_db
 from app.jsontypes import JSONDict
-from app.models import Account, Alert, BuyPlan, Holding, RiskProfile, StockNote, Target, WatchItem
+from app.models import (
+    Account,
+    Alert,
+    BuyPlan,
+    Holding,
+    RiskProfile,
+    StockNote,
+    Target,
+    WatchItem,
+    WatchList,
+    WatchListItem,
+)
 from app.safety.service import profile_dict
+from app.watch_lists import symbols_by_list
 
 router = APIRouter(prefix="/me", tags=["me"])
 
-Owned = Account | Holding | WatchItem | StockNote | Target | Alert | BuyPlan | RiskProfile
+Owned = Account | Holding | WatchItem | WatchList | WatchListItem | StockNote | Target | Alert | BuyPlan | RiskProfile
 
-# deleted children first: holdings and plans belong to accounts
-_DELETE_ORDER: tuple[type[Owned], ...] = (BuyPlan, Holding, Account, WatchItem, StockNote, Target, Alert, RiskProfile)
+# deleted children first: holdings and plans belong to accounts, list items to a list and a watched stock
+_DELETE_ORDER: tuple[type[Owned], ...] = (BuyPlan, Holding, Account, WatchListItem, WatchList, WatchItem, StockNote, Target, Alert, RiskProfile)
 
 
-def _rows[Row: (Account, Holding, WatchItem, StockNote, Target, Alert, BuyPlan)](db: Session, model: type[Row], user: str) -> Sequence[Row]:
+def _rows[Row: (Account, Holding, WatchItem, WatchList, StockNote, Target, Alert, BuyPlan)](db: Session, model: type[Row], user: str) -> Sequence[Row]:
     return db.scalars(select(model).where(model.user_id == user).order_by(model.id)).all()
 
 
@@ -35,6 +47,7 @@ def _iso(value: object) -> str:
 
 
 def _export(db: Session, user: str) -> JSONDict:
+    listed = symbols_by_list(db, user)
     profile = db.scalar(select(RiskProfile).where(RiskProfile.user_id == user))
     return {
         "accounts": [{"id": a.id, "name": a.name, "broker": a.broker, "currency": a.currency, "cash": a.cash,
@@ -43,6 +56,8 @@ def _export(db: Session, user: str) -> JSONDict:
                       "avg_cost": h.avg_cost, "opened_at": _iso(h.opened_at)} for h in _rows(db, Holding, user)],
         "watchlist": [{"id": w.id, "symbol": w.symbol, "note": w.note, "alert_above": w.alert_above,
                        "alert_below": w.alert_below, "created_at": _iso(w.created_at)} for w in _rows(db, WatchItem, user)],
+        "watch_lists": [{"id": w.id, "name": w.name, "symbols": listed.get(w.id, []), "created_at": _iso(w.created_at)}
+                        for w in _rows(db, WatchList, user)],
         "notes": [{"id": n.id, "symbol": n.symbol, "kind": n.kind, "title": n.title, "body": n.body, "url": n.url,
                    "created_at": _iso(n.created_at)} for n in _rows(db, StockNote, user)],
         "targets": [{c.name: _iso(getattr(t, c.name)) if c.name == "created_at" else getattr(t, c.name)
@@ -74,7 +89,7 @@ def export_data(user: str = Depends(current_user), db: Session = Depends(get_db)
 def delete_data(user: str = Depends(current_user), db: Session = Depends(get_db)) -> dict[str, int]:
     """Delete the signed-in user's portfolio data for good and return how many rows of each kind went.
 
-    Accounts, positions, buy plans, watchlist, notes, targets, alerts and the risk profile. AI
+    Accounts, positions, buy plans, watchlist and its lists, notes, targets, alerts and the risk profile. AI
     settings and MCP tokens are kept.
     """
     counts = {model.__tablename__: _delete_for(db, model, user) for model in _DELETE_ORDER}

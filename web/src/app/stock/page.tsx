@@ -9,12 +9,14 @@ import DecisionCard from "@/components/DecisionCard";
 import { AnalystsPanel, CompanyCard, DividendsPanel, EarningsPanel, NewsPanel } from "@/components/ResearchPanels";
 import BadTimesPanel from "@/components/BadTimesPanel";
 import SafetyPanel from "@/components/SafetyPanel";
+import WatchListChoices from "@/components/WatchListChoices";
 import ValuationPanel from "@/components/ValuationPanel";
-import { Note, Portfolio, Quote, RiskProfile } from "@/lib/api";
+import { Note, Portfolio, Quote, RiskProfile, WatchList } from "@/lib/api";
 import { addNote, listNotes, removeNote } from "@/lib/data/notes";
 import { getPortfolio, LOCAL_BOOK } from "@/lib/data/portfolio";
 import { getProfile } from "@/lib/data/riskProfile";
 import { addWatch } from "@/lib/data/watchlist";
+import { listWatchLists } from "@/lib/data/watchLists";
 import { averageCost } from "@/lib/decision";
 import { currencyOf } from "@/lib/calc/currency";
 import { compactMoney, ltr, money, pct, tone } from "@/lib/format";
@@ -66,6 +68,8 @@ function Stock() {
   const { data: profile } = useLoader<RiskProfile>(ready ? () => getProfile(local) : null, `profile:${local}`);
   const { data: prof } = useApi<{ name: string; industry: string; exchange: string; market_cap: number | null }>(`/stocks/${encodeURIComponent(symbol)}/profile`);
   const [msg, setMsg] = useState<string | null>(null);
+  const [listsOpen, setListsOpen] = useState(false);
+  const { data: lists, error: listsError, reload: reloadLists } = useLoader<WatchList[]>(ready && listsOpen ? () => listWatchLists(local) : null, `watch-lists:${local}`);
   const openTab = useRef<HTMLButtonElement>(null);
   // on a phone the tabs scroll sideways; a link into a late tab must not leave it out of sight
   useEffect(() => {
@@ -92,8 +96,15 @@ function Stock() {
             <div className={`num ${tone(q?.change)}`}>{q ? ltr(`${q.change > 0 ? "+" : ""}${q.change.toFixed(2)} (${pct(q.change_pct)})`) : ""}</div>
           </div>
           <button className="btn" onClick={watch}>{t("stock.watch")}</button>
+          <button className="btn" aria-expanded={listsOpen} onClick={() => setListsOpen(!listsOpen)}>{t("lists.button")}</button>
         </div>
       </div>
+      {listsOpen && (
+        <div className="card" style={{ marginBottom: 16 }}>
+          {listsError && <div className="err">{listsError}</div>}
+          {lists ? <WatchListChoices symbol={symbol} lists={lists} onChanged={reloadLists} /> : !listsError && <div className="sub">{t("common.loading")}</div>}
+        </div>
+      )}
       {msg && <div className="sub" style={{ marginBottom: 10 }}>{msg}</div>}
 
       <div className="tabs">

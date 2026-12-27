@@ -131,6 +131,9 @@
   "cancelled": "בוטלה",
   "That account no longer exists.": "החשבון הזה כבר לא קיים.",
   "That position no longer exists.": "הפוזיציה הזו כבר לא קיימת.",
+  "MoatMine is open in another tab. Close it and reload this page.": "MoatMine פתוח בלשונית נוספת. סגרו אותה ורעננו את הדף.",
+  "That list no longer exists.": "הרשימה הזאת כבר לא קיימת.",
+  "Give the list a name of up to 60 characters.": "תנו לרשימה שם של עד 60 תווים.",
   "That watchlist entry no longer exists.": "הפריט הזה כבר לא ברשימת המעקב.",
   "Paper accounts are not available while your data is kept on this device.": "חשבונות תרגול אינם זמינים כל עוד הנתונים שלכם נשמרים במכשיר הזה.",
   "A target needs a name.": "ליעד חייב להיות שם.",
@@ -351,6 +354,10 @@
   {
    "en": "Why I bought ({n} @ {n})",
    "he": "למה קניתי ({1} @ {2})"
+  },
+  {
+   "en": "You already have a list called {}",
+   "he": "כבר יש לכם רשימה בשם {1}"
   },
   {
    "en": "{} already on watchlist",

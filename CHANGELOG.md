@@ -12,6 +12,7 @@ API share one version.
 - Updated Next.js to 16.5.3 (fixes the advisories reported for 16.3.8; the static export doesn't run the affected server features, but the server build does), and on the API certifi, pyasn1 and opentelemetry-api, which had published advisories. Dependabot now opens weekly grouped update PRs for the web app, desktop app, Tauri, API and GitHub Actions.
 
 ### Added
+- **Lists in the watchlist**: sort watched stocks into lists you name, from the watchlist, a stock's page or the screener. A stock can be on several lists and keeps one note and one set of alerts; deleting a list keeps its stocks watched. Lists also work, sync and move with data kept on the device.
 - **News page** with every headline about the stocks you hold or watch, a search box, a stock filter and "Ask AI about it". With data kept on the device, the feed follows the stocks on the device.
 - **Markets page**: the dollar, euro and pound against the shekel, and the main indices (Tel Aviv 35 and 125, S&P 500, Nasdaq, Dow Jones, US small caps) with a chart for each. Rates are the European Central Bank's and go back 90 days; indices need `YAHOO_ENABLED`.
 - **Compare page**: up to four stocks on one chart and in one table, with the better figure of each row highlighted.

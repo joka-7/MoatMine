@@ -1,4 +1,4 @@
-import { COLLECTIONS, type CollectionName, type RecordMap, type Stored, type StoreExport, type StoreRecord } from "./types";
+import { ADDED_LATER, COLLECTIONS, type CollectionName, type RecordMap, type Stored, type StoreExport, type StoreRecord } from "./types";
 
 // Everything read from storage or from a backup file is untrusted until it has passed through here.
 // A record is rebuilt from its known fields only, so nothing unexpected is carried into the store.
@@ -12,6 +12,8 @@ const SPECS = {
   accounts: { name: "string", broker: "string", currency: "string", cash: "number", createdAt: "iso" },
   holdings: { accountId: "string", symbol: "string", quantity: "number", avgCost: "number", openedAt: "iso" },
   watchlist: { symbol: "string", note: "string", alertAbove: "numberOrNull", alertBelow: "numberOrNull", createdAt: "iso" },
+  watchLists: { name: "string", createdAt: "iso" },
+  watchListItems: { listId: "string", symbol: "string" },
   notes: { symbol: "string", kind: "string", title: "string", body: "string", url: "string", createdAt: "iso" },
   targets: {
     name: "string", symbol: "stringOrNull",
@@ -82,7 +84,7 @@ export function checkExport(data: unknown, limit = 5): Checked<StoreExport> {
 
   const clean: Record<string, readonly Stored<CollectionName>[]> = {};
   for (const name of COLLECTIONS) {
-    const records = collections[name];
+    const records = collections[name] ?? (ADDED_LATER.has(name) ? [] : undefined);
     if (!Array.isArray(records)) {
       note(`${name} is missing or not a list`);
       continue;

@@ -6,6 +6,8 @@ const BASES: { readonly [K in CollectionName]: Omit<NewRecord<K>, "id"> } = {
   accounts: { name: "Main", broker: "manual", currency: "USD", cash: 100, createdAt: AT },
   holdings: { accountId: "a1", symbol: "AAPL", quantity: 2, avgCost: 150, openedAt: AT },
   watchlist: { symbol: "MSFT", note: "", alertAbove: null, alertBelow: 300, createdAt: AT },
+  watchLists: { name: "Chips", createdAt: AT },
+  watchListItems: { listId: "l1", symbol: "MSFT" },
   notes: { symbol: "AAPL", kind: "note", title: "Why", body: "Services", url: "", createdAt: AT },
   targets: {
     name: "Grow", symbol: null, profitTarget: 10, profitMin: 5, profitMax: null, amountTarget: null, amountMin: null, amountMax: null,
