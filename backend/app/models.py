@@ -50,6 +50,28 @@ class WatchItem(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
+class WatchList(Base):
+    """A named list the user sorts watched stocks into."""
+
+    __tablename__ = "watch_lists"
+    __table_args__ = (UniqueConstraint("user_id", "name"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[str] = mapped_column(String(128), index=True)
+    name: Mapped[str] = mapped_column(String(60))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class WatchListItem(Base):
+    """One watched stock's place on one list; a stock can be on several."""
+
+    __tablename__ = "watch_list_items"
+    __table_args__ = (UniqueConstraint("list_id", "item_id"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[str] = mapped_column(String(128), index=True)
+    list_id: Mapped[int] = mapped_column(ForeignKey("watch_lists.id", ondelete="CASCADE"))
+    item_id: Mapped[int] = mapped_column(ForeignKey("watchlist.id", ondelete="CASCADE"), index=True)
+
+
 class StockNote(Base):
     """User's own info/news/thesis entries about a stock."""
 

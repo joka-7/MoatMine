@@ -146,7 +146,7 @@ order matters:
 
 ## Moving a user's data to their device
 
-Settings → "Move my data from the server to this device" calls `GET /me/data`, copies the data onto the device, reads every record back, and only then enables the delete button (which also needs the backup file downloaded and a confirmation). `DELETE /me/data` removes accounts, positions, buy plans, watchlist, notes, targets, alerts and the risk profile for the signed-in user, and nothing else: AI settings and MCP tokens stay. There is no undo: the only copy is the one on the device and the backup file. Practice (paper) accounts are not copied to the device, so deleting removes them for good.
+Settings → "Move my data from the server to this device" calls `GET /me/data`, copies the data onto the device, reads every record back, and only then enables the delete button (which also needs the backup file downloaded and a confirmation). `DELETE /me/data` removes accounts, positions, buy plans, watchlist and its lists, notes, targets, alerts and the risk profile for the signed-in user, and nothing else: AI settings and MCP tokens stay. There is no undo: the only copy is the one on the device and the backup file. Practice (paper) accounts are not copied to the device, so deleting removes them for good.
 
 ## Google Drive sync (optional, website only)
 

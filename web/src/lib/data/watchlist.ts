@@ -3,6 +3,7 @@ import { api, Quote, WatchRow } from "../api";
 import { isLocalMode } from "../localMode";
 import { newId } from "../store";
 import { portfolioStore } from "../store/shared";
+import { removeFromAllWatchLists } from "./watchLists";
 import type { WatchRecord } from "../store";
 
 export interface WatchInput {
@@ -70,6 +71,13 @@ export async function updateWatch(id: number | string, input: WatchInput): Promi
 }
 
 export async function removeWatch(id: number | string): Promise<void> {
-  if (isLocalMode()) await (await portfolioStore()).remove("watchlist", String(id));
-  else await api(`/watchlist/${id}`, { method: "DELETE" });
+  if (!isLocalMode()) {
+    await api(`/watchlist/${id}`, { method: "DELETE" });
+    return;
+  }
+  const store = await portfolioStore();
+  const stored = await store.get("watchlist", String(id));
+  if (!stored) return;
+  await removeFromAllWatchLists(store, stored.symbol);
+  await store.remove("watchlist", stored.id);
 }

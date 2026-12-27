@@ -4,8 +4,8 @@ import pytest
 from sqlalchemy import String
 
 from app.main import docs_urls
-from app.models import Account, StockNote, Target, WatchItem
-from app.schemas import AccountIn, NoteIn, TargetIn, WatchIn
+from app.models import Account, StockNote, Target, WatchItem, WatchList
+from app.schemas import AccountIn, NoteIn, TargetIn, WatchIn, WatchListIn
 from tests.conftest import auth
 
 A = auth("hardening")
@@ -51,7 +51,7 @@ def test_quote_says_where_the_price_came_from(client):
     assert client.get("/stocks/AAPL/quote", headers=A).headers["x-data-source"] == "mock"
 
 
-@pytest.mark.parametrize(("schema", "model"), [(AccountIn, Account), (WatchIn, WatchItem), (NoteIn, StockNote), (TargetIn, Target)])
+@pytest.mark.parametrize(("schema", "model"), [(AccountIn, Account), (WatchIn, WatchItem), (WatchListIn, WatchList), (NoteIn, StockNote), (TargetIn, Target)])
 def test_free_text_limits_fit_their_database_columns(schema, model):
     """SQLite ignores column widths and Postgres does not: a looser schema is a 500 only in production."""
     for name, field in schema.model_fields.items():

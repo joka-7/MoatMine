@@ -242,3 +242,36 @@ test("the AI chat formats the answer, keeps it after a reload and can start over
   await button(page, "New conversation").click();
   await expect(page.locator(".msg")).toHaveCount(0);
 });
+
+test("watched stocks can be sorted into lists the user names", async ({ page }) => {
+  await skipIntro(page);
+  page.on("dialog", (d) => void d.accept());
+  await page.goto("/stock/?s=NVDA");
+  await button(page, "Lists").click();
+  await page.getByLabel("List name").fill("Chips");
+  await button(page, "New list with NVDA").click();
+  await expect(page.getByLabel("Chips")).toBeChecked();
+
+  await page.goto("/watchlist/");
+  const rows = page.locator("table.stack tbody tr");
+  await button(page, "Chips (1)").click();
+  await expect(rows).toHaveCount(1);
+  await expect(rows.first()).toContainText("NVDA");
+
+  const add = page.locator(".card", { hasText: "Watch a stock" });
+  await pickSymbol(add, "AMD");
+  await add.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(button(page, "Chips (2)")).toBeVisible();
+
+  await rows.filter({ hasText: "AMD" }).getByRole("button", { name: "Take off list" }).click();
+  await expect(rows).toHaveCount(1);
+  await button(page, "Rename list").click();
+  await page.getByLabel("List name").fill("Semis");
+  await button(page, "Save").click();
+  await expect(button(page, "Semis (1)")).toBeVisible();
+
+  await button(page, "Delete list").click();
+  await expect(page.getByRole("button", { name: /^Semis/ })).toHaveCount(0);
+  await expect(rows.filter({ hasText: "AMD" })).toHaveCount(1); // still watched
+  await expect(rows.filter({ hasText: "NVDA" })).toHaveCount(1);
+});

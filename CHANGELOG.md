@@ -12,6 +12,7 @@ API share one version.
 - Updated Next.js to 16.5.3 (fixes the advisories reported for 16.3.8; the static export doesn't run the affected server features, but the server build does), and on the API certifi, pyasn1 and opentelemetry-api, which had published advisories. Dependabot now opens weekly grouped update PRs for the web app, desktop app, Tauri, API and GitHub Actions.
 
 ### Added
+- **Lists in the watchlist**: sort watched stocks into lists you name, from the watchlist, a stock's page or the screener. A stock can be on several lists and keeps one note and one set of alerts; deleting a list keeps its stocks watched. Lists also work, sync and move with data kept on the device.
 - **News page** with every headline about the stocks you hold or watch, a search box, a stock filter and "Ask AI about it". With data kept on the device, the feed follows the stocks on the device.
 - **Markets page**: the dollar, euro and pound against the shekel, and the main indices (Tel Aviv 35 and 125, S&P 500, Nasdaq, Dow Jones, US small caps) with a chart for each. Rates are the European Central Bank's and go back 90 days; indices need `YAHOO_ENABLED`.
 - **Compare page**: up to four stocks on one chart and in one table, with the better figure of each row highlighted.
@@ -22,7 +23,8 @@ API share one version.
 - AI answers are formatted (lists, tables, headings), can be copied, and the conversation is kept in the browser until you start a new one or sign out. News, stock and compare pages open the chat with a suggested question, which you send yourself.
 
 ### Changed
-- AI chat uses current models: Claude Sonnet 5.6, GPT-6 Luna, Gemini 3.5 Flash-Lite and gpt-oss-120b (Groq). A saved model that its provider has shut down is replaced instead of failing, and the model list in Settings comes from the provider once a key is entered.
+- While the server wakes from sleep the app says so and keeps asking for the data, so pages fill in by themselves instead of staying empty.
+- AI chat uses current models: Claude Sonnet 5.6, GPT-6 Luna, Gemini 3.5 Flash-Lite and gpt-oss-120b (Groq). When a provider shuts down a saved model, the chat asks it what is available and continues on the closest one, without moving to a premium model you did not choose, and the model list in Settings comes from the provider once a key is entered.
 - Stock search, the alerts bell and a "Sample data" label are at the top of every page; "/" jumps to the search and the arrow keys choose a result.
 - Portfolio and watchlist show what you have first and the forms below. On phones their tables, and the dashboard's, become cards, and AI replaces Risk in the bottom bar (Risk is under More).
 - Prices refresh by themselves while a page is open and when you return to it. The API shares quotes for 30 seconds and news for 10 minutes to stay within the data plan's limits; this also applies to the price a paper trade fills at.

@@ -1616,6 +1616,49 @@
         "title": "WatchIn",
         "type": "object"
       },
+      "WatchListIn": {
+        "properties": {
+          "name": {
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "WatchListIn",
+        "type": "object"
+      },
+      "WatchListOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "symbols": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Symbols",
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "id",
+          "symbols"
+        ],
+        "title": "WatchListOut",
+        "type": "object"
+      },
       "WatchOut": {
         "properties": {
           "alert_above": {
@@ -2477,7 +2520,7 @@
     },
     "/me/data": {
       "delete": {
-        "description": "Delete the signed-in user's portfolio data for good and return how many rows of each kind went.\n\nAccounts, positions, buy plans, watchlist, notes, targets, alerts and the risk profile. AI\nsettings and MCP tokens are kept.",
+        "description": "Delete the signed-in user's portfolio data for good and return how many rows of each kind went.\n\nAccounts, positions, buy plans, watchlist and its lists, notes, targets, alerts and the risk profile. AI\nsettings and MCP tokens are kept.",
         "operationId": "delete_data_me_data_delete",
         "responses": {
           "200": {
@@ -4477,6 +4520,276 @@
         "summary": "Update Target",
         "tags": [
           "targets"
+        ]
+      }
+    },
+    "/watch-lists": {
+      "get": {
+        "operationId": "list_lists_watch_lists_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/WatchListOut"
+                  },
+                  "title": "Response List Lists Watch Lists Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Lists",
+        "tags": [
+          "watchlist"
+        ]
+      },
+      "post": {
+        "operationId": "create_list_watch_lists_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WatchListIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WatchListOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Create List",
+        "tags": [
+          "watchlist"
+        ]
+      }
+    },
+    "/watch-lists/{list_id}": {
+      "delete": {
+        "description": "Delete the list only: its stocks stay on the watchlist.",
+        "operationId": "delete_list_watch_lists__list_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "list_id",
+            "required": true,
+            "schema": {
+              "title": "List Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Delete List",
+        "tags": [
+          "watchlist"
+        ]
+      },
+      "put": {
+        "operationId": "rename_list_watch_lists__list_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "list_id",
+            "required": true,
+            "schema": {
+              "title": "List Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WatchListIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WatchListOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Rename List",
+        "tags": [
+          "watchlist"
+        ]
+      }
+    },
+    "/watch-lists/{list_id}/symbols/{symbol}": {
+      "delete": {
+        "description": "Take a stock off the list; it stays on the watchlist.",
+        "operationId": "remove_symbol_watch_lists__list_id__symbols__symbol__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "list_id",
+            "required": true,
+            "schema": {
+              "title": "List Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "symbol",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9.^=:\\-]{1,16}$",
+              "title": "Symbol",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Remove Symbol",
+        "tags": [
+          "watchlist"
+        ]
+      },
+      "put": {
+        "description": "Put a stock on the list, watching it first if it isn't watched yet. Repeating it changes nothing.",
+        "operationId": "add_symbol_watch_lists__list_id__symbols__symbol__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "list_id",
+            "required": true,
+            "schema": {
+              "title": "List Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "symbol",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9.^=:\\-]{1,16}$",
+              "title": "Symbol",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Add Symbol",
+        "tags": [
+          "watchlist"
         ]
       }
     },

@@ -2,7 +2,9 @@
 
 import Link from "next/link";
 import { useMemo, useRef, useState } from "react";
+import type { WatchList } from "@/lib/api";
 import { addWatch } from "@/lib/data/watchlist";
+import { setOnWatchList } from "@/lib/data/watchLists";
 import { isSampleData } from "@/lib/dataSource";
 import { currencyOf } from "@/lib/calc/currency";
 import { money, pct, share, tone } from "@/lib/format";
@@ -65,7 +67,14 @@ function Stat({ label, value, kind = "" }: { label: string; value: string; kind?
  * its numbers, then narrow by value, risk, performance, momentum and distance from the yearly high
  * or low. The list searched is a curated one, not the whole market.
  */
-export default function StockScreener({ watched, onAdded }: { watched: ReadonlySet<string>; onAdded: () => void }) {
+export default function StockScreener({ watched, lists = [], list = null, onList, onAdded }: {
+  watched: ReadonlySet<string>;
+  lists?: readonly WatchList[];
+  /** The list stocks are added to; null adds them to the watchlist only. */
+  list?: WatchList | null;
+  onList?: (id: WatchList["id"] | null) => void;
+  onAdded: () => void;
+}) {
   const { t, ts } = useI18n();
   const [where, setWhere] = useState<Pick<Filters, "sectors" | "industries" | "countries">>({ sectors: [], industries: [], countries: [] });
   const [draft, setDraft] = useState<Draft>(BLANK);
@@ -100,7 +109,8 @@ export default function StockScreener({ watched, onAdded }: { watched: ReadonlyS
   const failedRows = rows?.filter((r) => r.error) ?? [];
   const failed = failedRows.length;
   const busy = failedRows.filter((r) => r.error === "rate_limited").length;
-  const addable = shown.filter((r) => !watched.has(r.symbol));
+  const already = list ? new Set(list.symbols) : watched;
+  const addable = shown.filter((r) => !already.has(r.symbol));
 
   const applyPreset = (p: keyof typeof PRESETS) => {
     setDraft(toDraft(PRESETS[p]));
@@ -162,14 +172,15 @@ export default function StockScreener({ watched, onAdded }: { watched: ReadonlyS
     const failures: string[] = [];
     for (const symbol of symbols) {
       try {
-        await addWatch({ symbol, note: "", alert_above: null, alert_below: null });
+        if (list) await setOnWatchList(list.id, symbol, true);
+        else await addWatch({ symbol, note: "", alert_above: null, alert_below: null });
       } catch (e) {
         failures.push(`${symbol}: ${(e as Error).message}`);
       }
     }
     onAdded();
     setPicked(new Set());
-    setStatus(failures.length ? t("screener.addedSome", { added: symbols.length - failures.length, failed: failures.join("; ") }) : t("screener.added", { n: symbols.length }));
+    setStatus(failures.length ? t("screener.addedSome", { added: symbols.length - failures.length, failed: failures.join("; ") }) : list ? t("lists.added", { n: symbols.length, name: list.name }) : t("screener.added", { n: symbols.length }));
   };
 
   const field = (key: keyof Draft, label: MessageKey, step = "any") => (
@@ -295,6 +306,14 @@ export default function StockScreener({ watched, onAdded }: { watched: ReadonlyS
             <button className="btn sm" aria-label={t("screener.direction")} onClick={() => setSort({ ...sort, direction: sort.direction === "desc" ? "asc" : "desc" })}>
               {sort.direction === "desc" ? `▼ ${t("screener.highFirst")}` : `▲ ${t("screener.lowFirst")}`}
             </button>
+            {lists.length > 0 && (
+              <label className="scr-sort">{t("lists.addTo")}
+                <select value={list ? String(list.id) : ""} onChange={(e) => onList?.(lists.find((l) => String(l.id) === e.target.value)?.id ?? null)}>
+                  <option value="">{t("lists.none")}</option>
+                  {lists.map((l) => <option key={l.id} value={String(l.id)}>{l.name}</option>)}
+                </select>
+              </label>
+            )}
             <span className="scr-bulk">
               <button className="btn sm" disabled={picked.size === 0} onClick={() => void add([...picked])}>{t("screener.addPicked", { n: picked.size })}</button>
               <button className="btn sm" disabled={addable.length === 0} onClick={() => void add(addable.map((r) => r.symbol))}>{t("screener.addAll", { n: addable.length })}</button>
@@ -303,7 +322,7 @@ export default function StockScreener({ watched, onAdded }: { watched: ReadonlyS
           <ul className="scr-cards" aria-label={t("screener.resultsTable")}>
             {shown.map((r) => {
               const u = byId.get(r.symbol);
-              const on = watched.has(r.symbol);
+              const on = already.has(r.symbol);
               return (
                 <li key={r.symbol} className="scr-card">
                   <header>

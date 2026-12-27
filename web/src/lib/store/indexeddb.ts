@@ -1,8 +1,9 @@
+import { serverText } from "../i18n/current";
 import type { RawRecord, StoreBackend, WriteBatch } from "./backend";
 import { COLLECTIONS, StoreUnavailableError, type CollectionName } from "./types";
 
 const DB_NAME = "moatmine";
-const DB_VERSION = 1;
+const DB_VERSION = 2; // raise it when COLLECTIONS grows: the new object stores are made on upgrade
 
 const settled = <T>(request: IDBRequest<T>): Promise<T> =>
   new Promise((resolve, reject) => {
@@ -19,7 +20,9 @@ const finished = (tx: IDBTransaction): Promise<void> =>
 
 /** Records in the browser's IndexedDB: one object store per collection, keyed by id. */
 export class IndexedDbBackend implements StoreBackend {
-  private constructor(private readonly db: IDBDatabase) {}
+  private constructor(private readonly db: IDBDatabase) {
+    db.onversionchange = () => db.close(); // a newer version of the app in another tab is waiting to upgrade
+  }
 
   /**
    * Opens (creating on first use) the database.
@@ -35,8 +38,16 @@ export class IndexedDbBackend implements StoreBackend {
           if (!request.result.objectStoreNames.contains(collection)) request.result.createObjectStore(collection, { keyPath: "id" });
         }
       };
-      return new IndexedDbBackend(await settled(request));
+      const opened = settled(request);
+      const blocked = new Promise<never>((_, reject) => {
+        request.onblocked = () => {
+          void opened.then((db) => db.close(), () => undefined);
+          reject(new StoreUnavailableError(serverText("MoatMine is open in another tab. Close it and reload this page.")));
+        };
+      });
+      return new IndexedDbBackend(await Promise.race([opened, blocked]));
     } catch (e) {
+      if (e instanceof StoreUnavailableError) throw e;
       throw new StoreUnavailableError("Local storage could not be opened.", { cause: e });
     }
   }

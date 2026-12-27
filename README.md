@@ -48,7 +48,7 @@ Operating it (health checks, rollbacks, backups, `FERNET_KEY` rotation, outages)
 | **Stress tests** | Today's holdings replayed through the dot-com crash, 2008, 2011, Q4 2018, COVID and 2022, plus 10/20/35% market falls, against the user's loss limit |
 | Accounts & portfolio | Accounts with cash, holdings, live P/L, weights, day change, allocation donut, value-over-time chart |
 | **Real vs paper** | Paper (practice) accounts are a separate book. Real-money totals, risk, stress tests, alerts and position-size checks never include paper money. The dashboard, Portfolio and Risk pages have a Real money / Paper toggle, and the agent's portfolio tools take `mode: real \| paper` |
-| Watchlist | Symbols with notes and price alerts (above / below), editable in place |
+| Watchlist | Symbols with notes and price alerts (above / below), editable in place, sorted into lists you name (a stock can be on several) |
 | Your dashboard | Choose which blocks to show and in what order: summary, market today, value chart, allocation, holdings, targets, news. Kept in the browser |
 | Markets | The dollar, euro and pound against the shekel (European Central Bank, 90 days) and the main indices, Tel Aviv 35 and 125 included (Yahoo), with a chart for each |
 | Compare | Up to four stocks side by side: price change on one chart, and safety, value, risk and quality figures with the better one highlighted |
@@ -73,15 +73,15 @@ Operating it (health checks, rollbacks, backups, `FERNET_KEY` rotation, outages)
 ### AI via ModelDispatcher (`backend/app/ai/dispatcher.py`)
 
 All AI calls (chat, news digest, safety analyzer) go through `model-dispatcher` (PyPI) and the web
-uses `modeldispatcher-react-ui` / `modeldispatcher-browser-agent` (npm), all 0.7.3.
+uses `modeldispatcher-react-ui` / `modeldispatcher-browser-agent` (npm), all 0.7.4.
 
 - Per request the backend builds a provider registry from the user's AI settings plus any vendor the
   server has a key for (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`, `GROQ_API_KEY`).
 - `auto`: ModelDispatcher triages the question and routes cheapest-capable first, falling back across
   vendors and across a user's pooled keys. A vendor id pins that vendor; `external` uses the user's agent.
 - Models when only the server's key is used: `claude-sonnet-5-6`, `gpt-6-luna`, `gemini-3.5-flash-lite` and
-  `openai/gpt-oss-120b` (`VENDORS`). A saved model its vendor shut down is replaced (`REPLACED_MODELS`; on the
-  device, the closest model the key offers).
+  `openai/gpt-oss-120b` (`VENDORS`). When a vendor shuts a saved model down, ModelDispatcher continues on the
+  closest one the key offers, and doesn't move to a premium tier the user didn't choose.
 - The user's own key always wins over the server key for the same vendor.
 - Per-user quotas (`AI_REQUESTS_PER_MIN`, `AI_TOKENS_PER_MIN`, `AI_TOKENS_PER_DAY`); when the shared
   key runs out the API returns ModelDispatcher's handoff and the chat links to AI settings.

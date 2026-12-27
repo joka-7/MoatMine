@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { addWatch } from "@/lib/data/watchlist";
+import { setOnWatchList } from "@/lib/data/watchLists";
 import { describeCompany } from "@/lib/screener/custom";
 import { loadMetrics, type Loaded } from "@/lib/screener/load";
 import { UNIVERSE } from "@/lib/screener/universe";
@@ -8,6 +9,7 @@ import StockScreener from "./StockScreener";
 
 vi.mock("@/lib/screener/load", () => ({ loadMetrics: vi.fn() }));
 vi.mock("@/lib/data/watchlist", () => ({ addWatch: vi.fn() }));
+vi.mock("@/lib/data/watchLists", () => ({ setOnWatchList: vi.fn() }));
 vi.mock("@/lib/screener/custom", async (original) => ({ ...(await original<typeof import("@/lib/screener/custom")>()), describeCompany: vi.fn() }));
 vi.mock("./SymbolSearch", () => ({
   default: ({ onPick, placeholder }: { onPick?: (s: string) => void; placeholder?: string }) => (
@@ -128,6 +130,21 @@ describe("StockScreener", () => {
     fireEvent.click(screen.getByRole("button", { name: /^Add all shown/ }));
     await waitFor(() => expect(addWatch).toHaveBeenCalledTimes(2));
     expect(vi.mocked(addWatch).mock.calls.map(([w]) => w.symbol).sort()).toEqual(["MSFT", "NVDA"]);
+  });
+
+  it("adds to the chosen list, including a stock that is watched but not on it", async () => {
+    vi.mocked(loadMetrics).mockResolvedValue(done(ROWS));
+    const chips = { id: 4, name: "Chips", symbols: ["AAPL"] };
+    const onList = vi.fn();
+    render(<StockScreener watched={new Set(["AAPL", "MSFT"])} lists={[chips]} list={chips} onList={onList} onAdded={() => undefined} />);
+    fireEvent.click(loadButton());
+    fireEvent.click(await screen.findByRole("button", { name: "Add all shown (2)" }));
+
+    expect(await screen.findByText("Added 2 to Chips.")).toBeTruthy();
+    expect(vi.mocked(setOnWatchList).mock.calls).toEqual([[4, "NVDA", true], [4, "MSFT", true]]);
+    expect(addWatch).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText("Add to list"), { target: { value: "" } });
+    expect(onList).toHaveBeenCalledWith(null);
   });
 
   it("adds the selected stocks together", async () => {

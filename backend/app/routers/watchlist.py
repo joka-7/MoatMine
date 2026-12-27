@@ -1,7 +1,7 @@
 import asyncio
 
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -10,7 +10,7 @@ from app.db import get_db
 from app.jsontypes import JSONDict
 from app.market import get_provider
 from app.market.base import MarketProvider
-from app.models import WatchItem
+from app.models import WatchItem, WatchListItem
 from app.portfolio import quotes_for
 from app.schemas import WatchIn, WatchOut
 
@@ -52,5 +52,6 @@ def delete_watch(item_id: int, user: str = Depends(current_user), db: Session = 
     item = db.get(WatchItem, item_id)
     if not item or item.user_id != user:
         raise HTTPException(404, "not found")
+    db.execute(delete(WatchListItem).where(WatchListItem.item_id == item.id))  # SQLite doesn't enforce the cascade
     db.delete(item)
     db.commit()

@@ -128,7 +128,9 @@ Important ones:
 | `GET /fx` | | `{as_of, source, rates}`: US dollars per unit of USD, ILS, EUR, GBP; `source` `ecb` or `mock` |
 | `GET /fx/history` | | `{source, days[]}`, oldest first, each `{as_of, rates}` as in `/fx` |
 | `GET /screener/metrics?symbols=A,B,…` (1–30 symbols) | comma-separated tickers | `{rows[], data_source}`; each row `{symbol, price, perf_1m, perf_3m, perf_6m, perf_12m, momentum, vs_sma50, vs_sma200, rsi14, high_52w, low_52w, pct_from_high, pct_from_low, volatility_pct, max_drawdown_pct, pe, dividend_yield, beta}` (unknowns null) or `{symbol, error}` where `error` is `rate_limited`, `timeout` (20 s per company) or `no_data`; behind the `market` rate limit; sends no user data (`app/routers/screener.py`, `app/screener.py`) |
-| `GET /me/data` / `DELETE /me/data` | — | export: `{accounts[], holdings[], watchlist[], notes[], targets[], alerts[], plans[], risk_profile}` in the API's field names; delete: row counts per table. Leaves AI settings and MCP tokens alone (`app/routers/me.py`) |
+| `GET /watch-lists` / `POST /watch-lists` / `PUT`, `DELETE /watch-lists/{id}` | `{name}` (1–60 characters) | `{id, name, symbols[]}`; 409 = the user already has a list with that name. Deleting a list keeps its stocks watched |
+| `PUT` / `DELETE /watch-lists/{id}/symbols/{symbol}` | — | 204. `PUT` starts watching the stock if it isn't watched yet and can be repeated; `DELETE` only takes it off the list |
+| `GET /me/data` / `DELETE /me/data` | — | export: `{accounts[], holdings[], watchlist[], watch_lists[], notes[], targets[], alerts[], plans[], risk_profile}` in the API's field names; delete: row counts per table. Leaves AI settings and MCP tokens alone (`app/routers/me.py`) |
 | `GET /stocks/{s}/candles` | `resolution, start, end` | `Candle[]` + header `X-Data-Source` |
 | `GET /portfolio/history` | `days, mode` | `{t, value}[]` (last close carried forward over gaps, from the first day every holding has a price) + header `X-Data-Source` |
 | `GET /stocks/{s}/ratios` | `lookback_days` | `{fundamental, price, data_source}` |

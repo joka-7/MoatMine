@@ -67,6 +67,16 @@ class WatchOut(WatchIn):
     id: int
 
 
+class WatchListIn(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+    name: str = Field(min_length=1, max_length=60)
+
+
+class WatchListOut(WatchListIn):
+    id: int
+    symbols: list[str]
+
+
 class NoteIn(BaseModel):
     kind: Literal["note", "news", "thesis", "link"] = "note"
     title: str = Field(min_length=1, max_length=200)

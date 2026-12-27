@@ -156,6 +156,10 @@ label.f { display: flex; flex-direction: column; gap: 4px; font-size: 12px; colo
 .err { color: var(--down); background: color-mix(in srgb, var(--down) 10%, transparent); border: 1px solid color-mix(in srgb, var(--down) 30%, transparent); padding: 8px 12px; border-radius: 8px; }
 .empty { color: var(--muted); padding: 24px; text-align: center; }
 .scroll-x { overflow-x: auto; }
+.list-choices { display: flex; flex-wrap: wrap; gap: 6px 16px; border: 0; padding: 0; margin: 12px 0; }
+.list-choices legend { padding: 0; margin-bottom: 6px; }
+.list-choices label { display: flex; align-items: center; gap: 8px; min-height: 32px; cursor: pointer; }
+.list-choices input { width: auto; flex: none; }
 .callout { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; border-color: var(--accent); }
 .acts { text-align: end; white-space: nowrap; }
 tr.editor, tbody tr.editor:hover { background: var(--panel-2); }

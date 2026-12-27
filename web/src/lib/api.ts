@@ -5,6 +5,7 @@ import type { components } from "./api-schema";
 import type { FxRates } from "./calc/currency";
 import { FIREBASE_CONFIGURED, firebaseAuth } from "./firebase";
 import { serverText } from "./i18n/current";
+import { untilAwake } from "./serverWake";
 
 // One client for the web app (GitHub Pages) and the desktop and Android apps (Tauri): all call the Render API.
 const DEFAULT_API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
@@ -54,7 +55,7 @@ export async function apiWithHeaders<T = unknown>(
   init: RequestInit & { json?: unknown } = {},
 ): Promise<{ data: T; headers: Headers }> {
   const { json, headers, ...rest } = init;
-  const res = await fetch(apiBase() + path, {
+  const request = async () => fetch(apiBase() + path, {
     ...rest,
     headers: {
       Authorization: `Bearer ${await authToken()}`,
@@ -63,6 +64,7 @@ export async function apiWithHeaders<T = unknown>(
     },
     body: json !== undefined ? JSON.stringify(json) : rest.body,
   });
+  const res = await ((init.method ?? "GET") === "GET" ? untilAwake(request) : request());
   if (!res.ok) {
     let msg = res.statusText;
     let detail: unknown;
@@ -107,6 +109,8 @@ export type Portfolio = {
   totals: { cash: number; invested_value: number; net_worth: number; cost: number; pnl: number; pnl_pct: number; day_change: number; unpriced: string[] };
 };
 export type WatchRow = { id: number | string; symbol: string; note: string; alert_above: number | null; alert_below: number | null; quote: Quote | null };
+/** `id` is a number for lists on the server and a string for lists kept on this device. */
+export type WatchList = Omit<Schemas["WatchListOut"], "id"> & { id: number | string };
 /** `id` is a number for notes on the server and a string for notes kept on this device. */
 export type Note = Omit<Schemas["NoteOut"], "id"> & { id: number | string };
 

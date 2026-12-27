@@ -17,6 +17,29 @@ describe("IndexedDbBackend", () => {
     db.close();
   });
 
+  /** A database as version 1 of the app made it, with one account in it. */
+  const openOld = (factory: IDBFactory) => new Promise<IDBDatabase>((resolve) => {
+    const request = factory.open("moatmine", 1);
+    request.onupgradeneeded = () => { request.result.createObjectStore("accounts", { keyPath: "id" }).put(record("a1")); };
+    request.onsuccess = () => resolve(request.result);
+  });
+
+  it("adds the new stores to an existing database and keeps its records", async () => {
+    const factory = new IDBFactory();
+    (await openOld(factory)).close();
+    const backend = await IndexedDbBackend.open(factory);
+    expect(await backend.get("accounts", "a1")).toEqual(record("a1"));
+    expect(await backend.getAll("watchLists")).toEqual([]);
+  });
+
+  it("asks to close another tab that still has the old version open, instead of waiting forever", async () => {
+    const factory = new IDBFactory();
+    const old = await openOld(factory);
+    await expect(IndexedDbBackend.open(factory)).rejects.toThrow("open in another tab");
+    old.close();
+    expect(await (await IndexedDbBackend.open(factory)).get("accounts", "a1")).toEqual(record("a1"));
+  });
+
   it("keeps what was written after it is closed and opened again", async () => {
     const factory = new IDBFactory();
     const first = await IndexedDbBackend.open(factory);

@@ -1,12 +1,14 @@
 import { api } from "../api";
 import { COLLECTIONS, SINGLETON_ID, type CollectionName, type ImportSummary, type JsonObject, type PortfolioStore, type Stored, type StoreExport } from "../store";
 import { PAPER_BROKER } from "../calc/portfolio";
+import { watchListItemId } from "./watchLists";
 
 /** What `GET /me/data` returns: the user's stored data in the API's own field names. */
 export interface ServerData {
   accounts: { id: number; name: string; broker: string; currency: string; cash: number; created_at: string }[];
   holdings: { id: number; account_id: number; symbol: string; quantity: number; avg_cost: number; opened_at: string }[];
   watchlist: { id: number; symbol: string; note: string; alert_above: number | null; alert_below: number | null; created_at: string }[];
+  watch_lists: { id: number; name: string; symbols: string[]; created_at: string }[];
   notes: { id: number; symbol: string; kind: string; title: string; body: string; url: string; created_at: string }[];
   targets: {
     id: number; name: string; symbol: string | null; intent: string; intent_note: string; created_at: string;
@@ -63,6 +65,11 @@ export function planMove(server: ServerData, now: Date): MovePlan {
     })),
     watchlist: server.watchlist.map((w) => ({
       id: deviceId("watchlist", w.id), updatedAt, symbol: w.symbol, note: w.note, alertAbove: w.alert_above, alertBelow: w.alert_below, createdAt: w.created_at,
+    })),
+    watchLists: server.watch_lists.map((l) => ({ id: deviceId("watchLists", l.id), updatedAt, name: l.name, createdAt: l.created_at })),
+    watchListItems: server.watch_lists.flatMap((l) => l.symbols.map((symbol) => {
+      const listId = deviceId("watchLists", l.id);
+      return { id: watchListItemId(listId, symbol), updatedAt, listId, symbol };
     })),
     notes: server.notes.map((n) => ({
       id: deviceId("notes", n.id), updatedAt, symbol: n.symbol, kind: n.kind, title: n.title, body: n.body, url: n.url, createdAt: n.created_at,

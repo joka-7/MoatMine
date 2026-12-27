@@ -62,6 +62,11 @@ describe("checkExport", () => {
     expect(checked.ok && checked.value.collections.accounts).toHaveLength(2);
   });
 
+  it("reads a backup made before watch lists existed as having none", () => {
+    const checked = checkExport(backup({ collections: { ...empty, watchLists: undefined, watchListItems: undefined } }));
+    expect(checked.ok && checked.value.collections.watchLists).toEqual([]);
+  });
+
   it.each<[string, unknown, RegExp]>([
     ["something that is not an object", "nope", /not a MoatMine backup/],
     ["another app's file", { app: "other", version: 1 }, /not a MoatMine backup/],
