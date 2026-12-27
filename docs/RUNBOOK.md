@@ -45,6 +45,7 @@ Symptom: `/health/worker` returns 503, or alerts stop appearing.
   - quotes that still fail mark holdings `stale` (priced at cost) and the dashboard says so;
   - `/stocks/*` routes that need a price return 502 with the reason;
   - Finnhub candles (a plan without `/stock/candle`) fall back to Yahoo's end-of-day bars when `YAHOO_ENABLED=true`, labelled `finnhub+yahoo…`; daily, weekly and monthly ranges only. With Yahoo off, a Yahoo failure (logged as `yahoo candles failed`, with the yfinance error type as `cause`), or an intraday range, they fall back to sample data, labelled `mock-fallback` in every result built on them.
+  - Single Yahoo errors in the log are expected. A dropped connection (`curl: (16)`) and a refused summary (`HTTP Error 401`) are tried once more; `HTTP Error 404 … No fundamentals data` is normal for funds such as SOXL, which have prices but no statements.
   - Yahoo has no status page and no published quota. If `yahoo … failed` warnings appear for every symbol, Yahoo has probably changed its pages: update `yfinance` in `backend/requirements.txt`, regenerate the lock, redeploy. Tel Aviv quotes return 502 and statements fall back to Finnhub's (none on the free plan) until then.
   Nothing to do but wait, or check the provider's status page and your plan's limits.
 - **A Finnhub 401/403.** The key is wrong or the endpoint isn't on your plan. Retries don't help
