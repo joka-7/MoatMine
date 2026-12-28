@@ -54,6 +54,22 @@ fall % = (values[-1] / max(values) - 1) * 100
 breach if fall % < max_drawdown_pct        (both negative; exactly at the limit is not a breach)
 ```
 
+**Strategy test on past prices** (`simulate`, `app/backtest.py`). Decisions use closes up to that
+day and are carried out at the stock's next open, so a stop-loss can sell below its limit:
+
+```
+start with 1.0 in cash, on the first day a stock has a year of prices
+each day: fill waiting sales, then purchases, at the open (fee on both)
+          value the positions at the close
+          line up sales: change <= -stop_loss, change >= take_profit, or held >= max_hold_days
+          every review_days: sell what no longer passes the rules; line up the best-ranked stocks
+                             for the free places (places = 100 // max_position_pct)
+goal record: from the first day of each month, value 365 days later / value then - 1, against the goal
+```
+
+A stock whose prices fall back to sample data is left out and named in `skipped`. Prices are
+adjusted for splits, not for dividends, on both sides of the comparison.
+
 **Data-source labelling** (`app/market/sources.py`):
 
 ```
@@ -130,7 +146,9 @@ Important ones:
 | `GET /screener/metrics?symbols=A,B,…` (1–30 symbols) | comma-separated tickers | `{rows[], data_source}`; each row `{symbol, price, perf_1m, perf_3m, perf_6m, perf_12m, momentum, vs_sma50, vs_sma200, rsi14, high_52w, low_52w, pct_from_high, pct_from_low, volatility_pct, max_drawdown_pct, pe, dividend_yield, beta}` (unknowns null) or `{symbol, error}` where `error` is `rate_limited`, `timeout` (20 s per company) or `no_data`; behind the `market` rate limit; sends no user data (`app/routers/screener.py`, `app/screener.py`) |
 | `GET /watch-lists` / `POST /watch-lists` / `PUT`, `DELETE /watch-lists/{id}` | `{name}` (1–60 characters) | `{id, name, symbols[]}`; 409 = the user already has a list with that name. Deleting a list keeps its stocks watched |
 | `PUT` / `DELETE /watch-lists/{id}/symbols/{symbol}` | — | 204. `PUT` starts watching the stock if it isn't watched yet and can be repeated; `DELETE` only takes it off the list |
-| `GET /me/data` / `DELETE /me/data` | — | export: `{accounts[], holdings[], watchlist[], watch_lists[], notes[], targets[], alerts[], plans[], risk_profile}` in the API's field names; delete: row counts per table. Leaves AI settings and MCP tokens alone (`app/routers/me.py`) |
+| `GET /strategies` / `POST /strategies` / `PUT`, `DELETE /strategies/{id}` | `{name, rules}` (`StrategyRules`: goals, rules, 1–30 symbols) | `{id, name, rules}`; stored as JSON in `strategies.rules_json` |
+| `POST /strategies/backtest` | the rules, symbols, `goal_annual_pct`, `years` (1–10) | `{start, end, strategy, benchmark, goal{periods, reached, lost, best_pct, worst_pct}, invested_pct, trades[], curve[], skipped[], data_source}`; 502 when no stock has a year of real prices |
+| `GET /me/data` / `DELETE /me/data` | — | export: `{accounts[], holdings[], watchlist[], watch_lists[], notes[], targets[], strategies[], alerts[], plans[], risk_profile}` in the API's field names; delete: row counts per table. Leaves AI settings and MCP tokens alone (`app/routers/me.py`) |
 | `GET /stocks/{s}/candles` | `resolution, start, end` | `Candle[]` + header `X-Data-Source` |
 | `GET /portfolio/history` | `days, mode` | `{t, value}[]` (last close carried forward over gaps, from the first day every holding has a price) + header `X-Data-Source` |
 | `GET /stocks/{s}/ratios` | `lookback_days` | `{fundamental, price, data_source}` |
@@ -283,6 +301,8 @@ I/O boundaries (HTTP transport, LLM vendor, JWKS).
 | Migrations match models; readiness | `test_db.py` | `ScriptDirectory.get_heads` / `schema_is_current` |
 | Buy plans: create, execute, cancel, cooling-off (fake clock), concurrency, re-check drift | `test_safety.py` | `get_clock` override |
 | PAPI period against a given clock | `test_targets.py` | none |
+| Strategy test on past prices: next-open fills, exits, fees, position size, no look-ahead, goal record (hand-checkable numbers) | `test_backtest.py` | none (pure) |
+| Saved strategies, export and deletion, the test route and stocks without real prices | `test_strategies.py` | a `MockProvider` subclass with failing symbols |
 | Worker isolation; sector failure tolerance; loss-limit alert; heartbeat; SIGTERM; unread-alert index | `test_worker.py` | provider wrappers (one raises, one falls) |
 | Logging redaction, formatters, request id | `test_log_config.py` | none |
 | TTL cache expiry, eviction order, lock pruning (fake clock) | `test_cache.py` | none |

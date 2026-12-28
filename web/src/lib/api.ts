@@ -117,6 +117,11 @@ export type Note = Omit<Schemas["NoteOut"], "id"> & { id: number | string };
 export type Intent = "growth" | "income" | "speculation" | "hedge" | "retirement" | "custom";
 /** `id` is a number for targets on the server and a string for targets kept on this device. */
 export type Target = Omit<Schemas["TargetOut"], "id"> & { id: number | string };
+/** `id` is a number for strategies on the server and a string for strategies kept on this device. */
+export type Strategy = Omit<Schemas["StrategyOut"], "id"> & { id: number | string };
+export type StrategyRules = Schemas["StrategyRules"];
+export type BacktestIn = Schemas["BacktestIn"];
+export type Backtest = Schemas["BacktestOut"];
 export type CheckStatus = "ok" | "reached" | "below_min" | "above_max" | "unset" | "no_data";
 export type Check = { value: number | null; target: number | null; min: number | null; max: number | null; status: CheckStatus; progress_pct: number | null };
 export type Evaluation = {

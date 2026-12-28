@@ -124,6 +124,17 @@ class Target(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
+class Strategy(Base):
+    """The user's PAPI goals turned into buy and sell rules (`schemas.StrategyRules`, as JSON)."""
+
+    __tablename__ = "strategies"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[str] = mapped_column(String(128), index=True)
+    name: Mapped[str] = mapped_column(String(120))
+    rules_json: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
 class Alert(Base):
     __tablename__ = "alerts"
     # one unread alert per condition, enforced by the database so two overlapping worker passes

@@ -348,8 +348,8 @@ export interface paths {
          * Delete Data
          * @description Delete the signed-in user's portfolio data for good and return how many rows of each kind went.
          *
-         *     Accounts, positions, buy plans, watchlist and its lists, notes, targets, alerts and the risk profile. AI
-         *     settings and MCP tokens are kept.
+         *     Accounts, positions, buy plans, watchlist and its lists, notes, targets, strategies, alerts and the risk
+         *     profile. AI settings and MCP tokens are kept.
          */
         delete: operations["delete_data_me_data_delete"];
         options?: never;
@@ -877,6 +877,62 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/strategies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Strategies */
+        get: operations["list_strategies_strategies_get"];
+        put?: never;
+        /** Create Strategy */
+        post: operations["create_strategy_strategies_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/strategies/backtest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test On The Past
+         * @description What the rules would have done on past prices. Nothing is stored, and the user's amount isn't sent.
+         */
+        post: operations["test_on_the_past_strategies_backtest_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/strategies/{strategy_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update Strategy */
+        put: operations["update_strategy_strategies__strategy_id__put"];
+        post?: never;
+        /** Delete Strategy */
+        delete: operations["delete_strategy_strategies__strategy_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/targets": {
         parameters: {
             query?: never;
@@ -1103,6 +1159,106 @@ export interface components {
             /** Symbol */
             symbol: string | null;
         };
+        /** BacktestIn */
+        BacktestIn: {
+            /**
+             * Above Sma200
+             * @default false
+             */
+            above_sma200: boolean;
+            /**
+             * Fee Pct
+             * @default 0.1
+             */
+            fee_pct: number;
+            /** Goal Annual Pct */
+            goal_annual_pct: number;
+            /** Max Hold Days */
+            max_hold_days?: number | null;
+            /** Max Position Pct */
+            max_position_pct: number;
+            /** Max Volatility Pct */
+            max_volatility_pct?: number | null;
+            /** Min Momentum Pct */
+            min_momentum_pct?: number | null;
+            /**
+             * Rank By
+             * @default momentum
+             * @enum {string}
+             */
+            rank_by: "momentum" | "low_volatility";
+            /**
+             * Review Days
+             * @default 21
+             */
+            review_days: number;
+            /** Stop Loss Pct */
+            stop_loss_pct?: number | null;
+            /** Symbols */
+            symbols: string[];
+            /** Take Profit Pct */
+            take_profit_pct?: number | null;
+            /**
+             * Years
+             * @default 5
+             */
+            years: number;
+        };
+        /** BacktestOut */
+        BacktestOut: {
+            benchmark: components["schemas"]["PerformanceOut"] | null;
+            /** Benchmark Symbol */
+            benchmark_symbol: string;
+            /** Curve */
+            curve: components["schemas"]["BacktestPoint"][];
+            /** Data Source */
+            data_source: string;
+            /** End */
+            end: string;
+            /** Exits */
+            exits: {
+                [key: string]: number;
+            };
+            goal: components["schemas"]["GoalOut"];
+            /** Invested Pct */
+            invested_pct: number;
+            /** Skipped */
+            skipped: string[];
+            /** Start */
+            start: string;
+            strategy: components["schemas"]["PerformanceOut"];
+            /** Trades */
+            trades: components["schemas"]["BacktestTrade"][];
+            /** Trades Closed */
+            trades_closed: number;
+            /** Win Rate Pct */
+            win_rate_pct: number | null;
+        };
+        /**
+         * BacktestPoint
+         * @description Value on one day of 100 put in at the start.
+         */
+        BacktestPoint: {
+            /** Benchmark */
+            benchmark: number | null;
+            /** Day */
+            day: string;
+            /** Strategy */
+            strategy: number;
+        };
+        /** BacktestTrade */
+        BacktestTrade: {
+            /** Bought */
+            bought: string;
+            /** Reason */
+            reason: ("take_profit" | "stop_loss" | "period" | "rules") | null;
+            /** Return Pct */
+            return_pct: number;
+            /** Sold */
+            sold: string | null;
+            /** Symbol */
+            symbol: string;
+        };
         /** CandleOut */
         CandleOut: {
             /** C */
@@ -1243,6 +1399,24 @@ export interface components {
             /** Source */
             source: string;
         };
+        /**
+         * GoalOut
+         * @description Twelve-month periods, one starting each month, against the yearly goal.
+         */
+        GoalOut: {
+            /** Annual Pct */
+            annual_pct: number;
+            /** Best Pct */
+            best_pct: number | null;
+            /** Lost */
+            lost: number;
+            /** Periods */
+            periods: number;
+            /** Reached */
+            reached: number;
+            /** Worst Pct */
+            worst_pct: number | null;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -1347,6 +1521,17 @@ export interface components {
              * @default
              */
             url: string;
+        };
+        /** PerformanceOut */
+        PerformanceOut: {
+            /** Annual Return Pct */
+            annual_return_pct: number | null;
+            /** Max Drawdown Pct */
+            max_drawdown_pct: number;
+            /** Total Return Pct */
+            total_return_pct: number;
+            /** Volatility Pct */
+            volatility_pct: number | null;
         };
         /** PlanIn */
         PlanIn: {
@@ -1465,6 +1650,75 @@ export interface components {
              * @enum {string}
              */
             severity: "high" | "medium";
+        };
+        /** StrategyIn */
+        StrategyIn: {
+            /** Name */
+            name: string;
+            rules: components["schemas"]["StrategyRules"];
+        };
+        /** StrategyOut */
+        StrategyOut: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            rules: components["schemas"]["StrategyRules"];
+        };
+        /**
+         * StrategyRules
+         * @description The PAPI goals the user filled in, the rules made from them, and the stocks they apply to.
+         */
+        StrategyRules: {
+            /**
+             * Above Sma200
+             * @default false
+             */
+            above_sma200: boolean;
+            /** Amount */
+            amount: number;
+            /**
+             * Fee Pct
+             * @default 0.1
+             */
+            fee_pct: number;
+            /** Goal Annual Pct */
+            goal_annual_pct: number;
+            /** Hold Days */
+            hold_days: number;
+            /**
+             * Intent
+             * @default growth
+             * @enum {string}
+             */
+            intent: "growth" | "income" | "speculation" | "hedge" | "retirement" | "custom";
+            /** Max Hold Days */
+            max_hold_days?: number | null;
+            /** Max Loss Pct */
+            max_loss_pct: number;
+            /** Max Position Pct */
+            max_position_pct: number;
+            /** Max Volatility Pct */
+            max_volatility_pct?: number | null;
+            /** Min Momentum Pct */
+            min_momentum_pct?: number | null;
+            /**
+             * Rank By
+             * @default momentum
+             * @enum {string}
+             */
+            rank_by: "momentum" | "low_volatility";
+            /**
+             * Review Days
+             * @default 21
+             */
+            review_days: number;
+            /** Stop Loss Pct */
+            stop_loss_pct?: number | null;
+            /** Symbols */
+            symbols: string[];
+            /** Take Profit Pct */
+            take_profit_pct?: number | null;
         };
         /** TargetIn */
         TargetIn: {
@@ -3222,6 +3476,156 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["JSONDict"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_strategies_strategies_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrategyOut"][];
+                };
+            };
+        };
+    };
+    create_strategy_strategies_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StrategyIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrategyOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    test_on_the_past_strategies_backtest_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BacktestIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BacktestOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_strategy_strategies__strategy_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                strategy_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StrategyIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrategyOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_strategy_strategies__strategy_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                strategy_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

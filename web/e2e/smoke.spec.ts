@@ -275,3 +275,35 @@ test("watched stocks can be sorted into lists the user names", async ({ page }) 
   await expect(rows.filter({ hasText: "AMD" })).toHaveCount(1); // still watched
   await expect(rows.filter({ hasText: "NVDA" })).toHaveCount(1);
 });
+
+test("an algorithm built from goals and a watch list is tested on the past, saved and reopened", async ({ page }) => {
+  await skipIntro(page);
+  await page.goto("/stock/?s=NVDA");
+  await button(page, "Lists").click();
+  await page.getByLabel("List name").fill("Chips");
+  await button(page, "New list with NVDA").click();
+  await expect(page.getByLabel("Chips")).toBeChecked();
+
+  await page.goto("/strategies/");
+  await button(page, "New algorithm").click();
+  await page.getByLabel(/^Loss you can take/).fill("20");
+  await expect(page.getByLabel(/^Stop-loss at/)).toHaveValue("20");
+  await button(page, "+ Chips (1)").click();
+  await page.locator(".card.scr").getByRole("combobox").first().waitFor();
+  await button(page, "Test on the past").click();
+
+  const report = page.getByRole("region", { name: "What would have happened" });
+  await expect(report.getByText(/these prices are made up/)).toBeVisible();
+  await expect(report.getByText(/Your goal of .* was reached in \d+ of \d+ twelve-month periods/)).toBeVisible();
+  await expect(report.getByText(/companies that are known today/)).toBeVisible();
+
+  await page.getByLabel("Name", { exact: true }).fill("Chips for a year");
+  await button(page, "Save algorithm").click();
+  await expect(page.getByText("Saved.")).toBeVisible();
+  await expect(report).toBeVisible(); // saving keeps the result on screen
+
+  await page.reload();
+  await button(page, "Open").click();
+  await expect(page.getByLabel(/^Stop-loss at/)).toHaveValue("20");
+  await expect(button(page, "Remove NVDA")).toBeVisible();
+});

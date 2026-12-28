@@ -17,6 +17,7 @@ export interface ServerData {
     period_target_days: number | null; period_min_days: number | null; period_max_days: number | null;
     risk_target: number | null; risk_min: number | null; risk_max: number | null;
   }[];
+  strategies: { id: number; name: string; rules: JsonObject; created_at: string }[];
   alerts: { id: number; source: string; ref_id: number; symbol: string | null; message: string; dedupe_key: string; read: boolean; created_at: string }[];
   plans: {
     id: number; account_id: number; symbol: string; quantity: number; price: number; note: string; verdict: string;
@@ -81,6 +82,7 @@ export function planMove(server: ServerData, now: Date): MovePlan {
       periodTargetDays: t.period_target_days, periodMinDays: t.period_min_days, periodMaxDays: t.period_max_days,
       intent: t.intent, intentNote: t.intent_note, riskTarget: t.risk_target, riskMin: t.risk_min, riskMax: t.risk_max, createdAt: t.created_at,
     })),
+    strategies: server.strategies.map((s) => ({ id: deviceId("strategies", s.id), updatedAt, name: s.name, rules: s.rules, createdAt: s.created_at })),
     alerts: server.alerts.map((a) => ({
       id: deviceId("alerts", a.id), updatedAt, source: a.source, refId: String(a.ref_id), symbol: a.symbol, message: a.message,
       dedupeKey: a.dedupe_key, read: a.read, createdAt: a.created_at,

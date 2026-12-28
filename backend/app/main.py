@@ -17,7 +17,19 @@ from app.errors import DispatchError, MarketDataError
 from app.log_config import configure_logging, request_id
 from app.mcp_server import build_mcp_app, mcp
 from app.models import ALERT_WORKER, WorkerHeartbeat
-from app.routers import ai, internal, me, portfolio, safety, screener, stocks, targets, watch_lists, watchlist
+from app.routers import (
+    ai,
+    internal,
+    me,
+    portfolio,
+    safety,
+    screener,
+    stocks,
+    strategies,
+    targets,
+    watch_lists,
+    watchlist,
+)
 
 configure_logging(get_settings().log_level, get_settings().log_format)
 logger = logging.getLogger(__name__)
@@ -88,7 +100,7 @@ async def tag_request(request: Request, call_next: Callable[[Request], Awaitable
     return response
 
 
-for r in (portfolio.router, stocks.router, stocks.feed_router, watchlist.router, watch_lists.router, targets.router, ai.router, safety.router, me.router, screener.router, internal.router):
+for r in (portfolio.router, stocks.router, stocks.feed_router, watchlist.router, watch_lists.router, targets.router, strategies.router, ai.router, safety.router, me.router, screener.router, internal.router):
     app.include_router(r)
 
 app.mount("/mcp", mcp_app)

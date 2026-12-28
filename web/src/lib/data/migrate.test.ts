@@ -28,6 +28,7 @@ const server = (): ServerData => ({
   watch_lists: [{ id: 3, name: "Chips", symbols: ["NVDA"], created_at: T }],
   notes: [{ id: 6, symbol: "AAPL", kind: "thesis", title: "t", body: "b", url: "", created_at: T }],
   targets: [target(7)],
+  strategies: [{ id: 9, name: "Steady", rules: { symbols: ["NVDA"] }, created_at: T }],
   alerts: [{ id: 8, source: "watch", ref_id: 5, symbol: "NVDA", message: "NVDA at 900.0 ≥ 900.0", dedupe_key: "watch:5:above", read: false, created_at: T }],
   plans: [
     { id: 20, account_id: 1, symbol: "AAPL", quantity: 10, price: 150, note: "", verdict: "pass", check: { verdict: "pass" }, status: "executed", available_at: T, created_at: T, executed_holding_id: 10 },
@@ -45,7 +46,7 @@ beforeEach(() => mockedApi.mockReset());
 describe("planMove", () => {
   it("copies real-money accounts and their positions and plans, leaving paper ones behind and counting them", () => {
     const plan = planMove(server(), NOW);
-    expect(plan.counts).toEqual({ accounts: 1, holdings: 1, watchlist: 1, watchLists: 1, watchListItems: 1, notes: 1, targets: 1, alerts: 1, plans: 2, riskProfile: 1, aiSettings: 0 });
+    expect(plan.counts).toEqual({ accounts: 1, holdings: 1, watchlist: 1, watchLists: 1, watchListItems: 1, notes: 1, targets: 1, strategies: 1, alerts: 1, plans: 2, riskProfile: 1, aiSettings: 0 });
     expect(plan.leftBehind).toEqual({ accounts: 1, holdings: 1, plans: 1 });
   });
 
@@ -67,11 +68,12 @@ describe("planMove", () => {
     expect(file.collections.plans[1]).toMatchObject({ id: "migrated-plans-22", executedHoldingId: null });
   });
 
-  it("converts watchlist, notes, targets and alerts to the device's field names", () => {
+  it("converts watchlist, notes, targets, strategies and alerts to the device's field names", () => {
     const { file } = planMove(server(), NOW);
     expect(file.collections.watchlist[0]).toMatchObject({ symbol: "NVDA", alertAbove: 900, alertBelow: null });
     expect(file.collections.notes[0]).toMatchObject({ kind: "thesis", createdAt: T });
     expect(file.collections.targets[0]).toMatchObject({ profitMin: -10, riskMax: 35 });
+    expect(file.collections.strategies[0]).toMatchObject({ id: "migrated-strategies-9", name: "Steady", rules: { symbols: ["NVDA"] } });
     expect(file.collections.alerts[0]).toMatchObject({ refId: "5", dedupeKey: "watch:5:above", read: false });
   });
 
@@ -86,7 +88,7 @@ describe("planMove", () => {
   });
 
   it("plans nothing for a user with no data", () => {
-    const empty: ServerData = { accounts: [], holdings: [], watchlist: [], watch_lists: [], notes: [], targets: [], alerts: [], plans: [], risk_profile: null };
+    const empty: ServerData = { accounts: [], holdings: [], watchlist: [], watch_lists: [], notes: [], targets: [], strategies: [], alerts: [], plans: [], risk_profile: null };
     const plan = planMove(empty, NOW);
     expect(Object.values(plan.counts).every((n) => n === 0)).toBe(true);
     expect(plan.leftBehind).toEqual({ accounts: 0, holdings: 0, plans: 0 });
@@ -98,7 +100,7 @@ describe("copyToDevice", () => {
     const store = new LocalStore(new MemoryBackend());
     const out = await copyToDevice(store, planMove(server(), NOW));
     expect(out.missing).toEqual([]);
-    expect(out.summary.added).toBe(11); // an account, a position, a watch item, a list and its item, a note, a target, an alert, two plans and the profile
+    expect(out.summary.added).toBe(12); // an account, a position, a watch item, a list and its item, a note, a target, a strategy, an alert, two plans and the profile
     expect((await store.list("holdings")).map((h) => h.symbol)).toEqual(["AAPL"]);
   });
 

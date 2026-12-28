@@ -29,6 +29,10 @@ and the logic that isn't obvious, see [`LLD.md`](LLD.md).
 - **Targets and alerts.**
   - PAPI targets (Profit, Amount, Period, Intent) with MAMI min/max bounds (`app/targets.py`).
   - Watchlist price alerts.
+  - Strategies ("Algorithms" in the app): PAPI goals turned into buying and selling rules
+    (`web/src/lib/strategy/suggest.ts`) and tested on past prices against holding SPY
+    (`app/backtest.py`). The test runs on the server for data kept on the device too; the request
+    carries symbols and rules, never the amount or the holdings.
   - A background worker turns breaches into deduplicated alerts (`app/worker.py`).
 - **Research.** Fair value from several models (`app/valuation.py`), crisis history
   (`app/crises.py`), company data, earnings, analysts, dividends and news (`app/routers/stocks.py`).
@@ -183,7 +187,7 @@ sequenceDiagram
     session-level advisory lock, which a transaction-mode pooler doesn't hold.
   - Neon suspends an idle database; `pool_pre_ping` (`app/db.py`) replaces connections it closed.
   - All user data is in one schema (`app/models.py`): accounts, holdings, watchlist and
-    its named lists, stock notes, targets, alerts, AI settings (encrypted), MCP tokens (hashed), risk profiles and buy
+    its named lists, stock notes, targets, strategies, alerts, AI settings (encrypted), MCP tokens (hashed), risk profiles and buy
     plans.
   - The schema is owned by Alembic (`backend/migrations/`). `render.yaml` runs
     `alembic upgrade head` in the API's start command (free instances have no pre-deploy step). A Postgres advisory lock in

@@ -13,6 +13,7 @@ API share one version.
 
 ### Added
 - **Lists in the watchlist**: sort watched stocks into lists you name, from the watchlist, a stock's page or the screener. A stock can be on several lists and keeps one note and one set of alerts; deleting a list keeps its stocks watched. Lists also work, sync and move with data kept on the device.
+- **Algorithms by PAPI**: say what you aim for (profit and the loss you can take, amount, period, intent), choose stocks from a watch list or the screener, and get buying and selling rules you can change and save. A test on up to 10 years of past prices compares them with holding the S&P 500 and counts how many twelve-month periods reached the goal. It is information about the past: nothing is bought or sold, and dividends and taxes are left out. Algorithms also work, sync and move with data kept on the device.
 - **News page** with every headline about the stocks you hold or watch, a search box, a stock filter and "Ask AI about it". With data kept on the device, the feed follows the stocks on the device.
 - **Markets page**: the dollar, euro and pound against the shekel, and the main indices (Tel Aviv 35 and 125, S&P 500, Nasdaq, Dow Jones, US small caps) with a chart for each. Rates are the European Central Bank's and go back 90 days; indices need `YAHOO_ENABLED`.
 - **Compare page**: up to four stocks on one chart and in one table, with the better figure of each row highlighted.

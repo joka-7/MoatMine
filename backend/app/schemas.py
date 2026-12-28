@@ -1,7 +1,7 @@
 from datetime import datetime
-from typing import Literal, Self
+from typing import Annotated, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator, model_validator
 
 from app.market.fx import BASE_CURRENCY, CURRENCIES
 
@@ -125,6 +125,110 @@ class TargetIn(_Sym):
 class TargetOut(TargetIn):
     model_config = ConfigDict(from_attributes=True)
     id: int
+
+
+class TradingRules(BaseModel):
+    """When a strategy buys, how much, and when it sells. None switches a rule off; percentages are positive."""
+
+    model_config = ConfigDict(allow_inf_nan=False)
+    take_profit_pct: float | None = Field(None, gt=0, le=1_000)
+    stop_loss_pct: float | None = Field(None, gt=0, lt=100)
+    max_hold_days: int | None = Field(None, ge=1, le=3_650)
+    max_position_pct: float = Field(ge=1, le=100)
+    max_volatility_pct: float | None = Field(None, gt=0, le=300)
+    above_sma200: bool = False
+    min_momentum_pct: float | None = Field(None, ge=-100, le=1_000)
+    rank_by: Literal["momentum", "low_volatility"] = "momentum"
+    review_days: int = Field(21, ge=1, le=252)  # trading days between reviews
+    fee_pct: float = Field(0.1, ge=0, le=5)  # of every purchase and every sale
+
+
+Ticker = Annotated[str, StringConstraints(strip_whitespace=True, to_upper=True, pattern=r"^[A-Za-z0-9.^=:\-]{1,16}$")]
+
+
+class _WithSymbols(TradingRules):
+    symbols: list[Ticker] = Field(min_length=1, max_length=30)
+
+    @field_validator("symbols")
+    @classmethod
+    def _once_each(cls, v: list[str]) -> list[str]:
+        return list(dict.fromkeys(v))
+
+
+class StrategyRules(_WithSymbols):
+    """The PAPI goals the user filled in, the rules made from them, and the stocks they apply to."""
+
+    goal_annual_pct: float = Field(gt=0, le=200)
+    max_loss_pct: float = Field(gt=0, lt=100)
+    amount: float = Field(gt=0, le=1_000_000_000)
+    hold_days: int = Field(ge=1, le=3_650)
+    intent: Literal["growth", "income", "speculation", "hedge", "retirement", "custom"] = "growth"
+
+
+class StrategyIn(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+    name: str = Field(min_length=1, max_length=120)
+    rules: StrategyRules
+
+
+class StrategyOut(StrategyIn):
+    id: int
+
+
+class BacktestIn(_WithSymbols):
+    goal_annual_pct: float = Field(gt=0, le=200)
+    years: int = Field(5, ge=1, le=10)
+
+
+class PerformanceOut(BaseModel):
+    total_return_pct: float
+    annual_return_pct: float | None
+    volatility_pct: float | None
+    max_drawdown_pct: float
+
+
+class GoalOut(BaseModel):
+    """Twelve-month periods, one starting each month, against the yearly goal."""
+
+    annual_pct: float
+    periods: int
+    reached: int
+    lost: int
+    best_pct: float | None
+    worst_pct: float | None
+
+
+class BacktestTrade(BaseModel):
+    symbol: str
+    bought: str
+    sold: str | None
+    return_pct: float
+    reason: Literal["take_profit", "stop_loss", "period", "rules"] | None
+
+
+class BacktestPoint(BaseModel):
+    """Value on one day of 100 put in at the start."""
+
+    day: str
+    strategy: float
+    benchmark: float | None
+
+
+class BacktestOut(BaseModel):
+    start: str
+    end: str
+    strategy: PerformanceOut
+    benchmark: PerformanceOut | None
+    benchmark_symbol: str
+    goal: GoalOut
+    invested_pct: float  # average share of the money that was in stocks
+    trades_closed: int
+    win_rate_pct: float | None
+    exits: dict[str, int]
+    trades: list[BacktestTrade]  # newest first, at most 100
+    curve: list[BacktestPoint]
+    skipped: list[str]  # stocks left out because there were no real prices for them
+    data_source: str
 
 
 class AlertOut(BaseModel):
