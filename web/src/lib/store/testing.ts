@@ -14,6 +14,7 @@ const BASES: { readonly [K in CollectionName]: Omit<NewRecord<K>, "id"> } = {
     periodTargetDays: 365, periodMinDays: null, periodMaxDays: null, intent: "growth", intentNote: "", riskTarget: null, riskMin: null, riskMax: 25,
     createdAt: AT,
   },
+  strategies: { name: "Steady", rules: { symbols: ["AAPL"], goal_annual_pct: 10 }, createdAt: AT },
   alerts: { source: "target", refId: "t1", symbol: "AAPL", message: "Above max", dedupeKey: "t1:max", read: false, createdAt: AT },
   plans: {
     accountId: "a1", symbol: "AAPL", quantity: 1, price: 190, note: "", verdict: "pass", check: { items: [] }, status: "ready",

@@ -111,6 +111,7 @@ MoatMine/
 │   │   │   ├── safety.py                         # /safety: risk profile, stock safety + AI analyzer, buy check, portfolio risk,…
 │   │   │   ├── screener.py
 │   │   │   ├── stocks.py                         # /stocks: search, quote, candles (X-Data-Source), ratios, research data,…
+│   │   │   ├── strategies.py
 │   │   │   ├── targets.py                        # /targets CRUD and live PAPI evaluation (real money only); /alerts
 │   │   │   ├── watch_lists.py
 │   │   │   └── watchlist.py                      # /watchlist CRUD with live quotes and price-alert levels
@@ -125,6 +126,7 @@ MoatMine/
 │   │   ├── __init__.py                           # Package marker
 │   │   ├── analytics.py                          # Price-derived ratios computed locally from candles (no provider needed).
 │   │   ├── auth.py                               # Current_user: dev mode trusts the bearer as user id; firebase mode verifies…
+│   │   ├── backtest.py                           # What a strategy's rules would have done on past prices, next to simply…
 │   │   ├── cache.py                              # Tiny in-process TTL cache for expensive, user-independent market computations.
 │   │   ├── clock.py                              # The current time, injected so cooling-off waits and holding ages can be…
 │   │   ├── config.py                             # Settings from env/.env; refuses unsafe auth setups and never echoes secret…
@@ -145,6 +147,7 @@ MoatMine/
 │   │   ├── schemas.py                            # Pydantic request/response models for accounts, holdings, watchlist, notes,…
 │   │   ├── screener.py                           # Metrics for the stock screener: how a stock has performed, how close it is to…
 │   │   ├── seed.py                               # Demo data for local dev: python -m app.seed [user_id] (default user: dev)
+│   │   ├── strategies.py                         # Fetching prices for a strategy's past test and shaping its result.
 │   │   ├── targets.py                            # PAPI (Profit, Amount, Period, Intent) evaluation against MAMI (min/max)…
 │   │   ├── valuation.py                          # Value estimator: classic fair-value models, valuation indicators and quality…
 │   │   ├── watch_lists.py                        # Reading the user's watch lists, shared by the lists API and the data export.
@@ -155,7 +158,8 @@ MoatMine/
 │   │   │   ├── 0002_auto_target_loss_limit.py    # Stop mirroring the loss limit into the auto target's profit floor.
 │   │   │   ├── 0003_worker_heartbeat_alert_dedupe.py  # Worker heartbeat table, and one unread alert per condition enforced by a…
 │   │   │   ├── 0004_mcp_token_email.py           # MCP tokens remember their owner's verified email, so the allow-list can be…
-│   │   │   └── 0005_watch_lists.py               # Named lists the user sorts watched stocks into, and which stocks are on them.
+│   │   │   ├── 0005_watch_lists.py               # Named lists the user sorts watched stocks into, and which stocks are on them.
+│   │   │   └── 0006_strategies.py                # Strategies: the user's PAPI goals turned into buy and sell rules.
 │   │   ├── env.py                                # Alembic environment: runs migrations against the app's own DATABASE_URL.
 │   │   └── script.py.mako                        # Template for new Alembic revisions
 │   ├── tests/                                    # Pytest suite (SQLite, mock market data, no network)
@@ -167,6 +171,7 @@ MoatMine/
 │   │   ├── test_analytics.py                     # Price-derived ratios with hand-checkable numbers.
 │   │   ├── test_api.py                           # End-to-end API: portfolio, stock data, notes, targets, worker alerts, AI…
 │   │   ├── test_auth.py                          # Firebase ID token verification, with a locally generated key standing in for…
+│   │   ├── test_backtest.py                      # Past test of a strategy's rules: small made-up price series whose results can…
 │   │   ├── test_bars.py                          # Daily bars rolled up to weeks and months.
 │   │   ├── test_cache.py                         # The TTL cache: expiry, eviction order, lock pruning and per-key single flight…
 │   │   ├── test_calc_vectors.py                  # Portfolio and target maths against the vectors shared with the TypeScript…
@@ -195,6 +200,7 @@ MoatMine/
 │   │   ├── test_server_text.py                   # Every sentence the API sends that a person reads must have a Hebrew…
 │   │   ├── test_sources.py                       # Results built from fallback (sample) candles say so, however deep the candles…
 │   │   ├── test_statements.py                    # Annual statements → history rows and valuation inputs, with hand-checkable…
+│   │   ├── test_strategies.py                    # Saved strategies and their past test: the /strategies routes and the price…
 │   │   ├── test_targets.py                       # PAPI evaluation never turns a missing price into a plausible-looking number.
 │   │   ├── test_tools.py                         # The agent's tools hold model-supplied arguments to the same bounds as the…
 │   │   ├── test_valuation.py                     # Fair-value models and quality scores with hand-checkable numbers
@@ -315,6 +321,8 @@ MoatMine/
 │   │   │   │   └── page.tsx
 │   │   │   ├── stock/                            # Stock page: chart and tabs (safety, valuation, bad times, earnings, analysts,…
 │   │   │   │   └── page.tsx
+│   │   │   ├── strategies/
+│   │   │   │   └── page.tsx
 │   │   │   ├── targets/                          # PAPI targets with MAMI bounds and live evaluation
 │   │   │   │   └── page.tsx
 │   │   │   ├── watchlist/                        # Watchlist with price alerts
@@ -335,6 +343,8 @@ MoatMine/
 │   │   │   ├── AppHeader.tsx                     # Bar above every page: stock search, sample-data label, alerts bell
 │   │   │   ├── AreaChart.tsx                     # One line over time, green or red by direction
 │   │   │   ├── AuthShell.tsx                     # Firebase sign-in gate (when configured) and the nav's sign-out link
+│   │   │   ├── BacktestChart.tsx
+│   │   │   ├── BacktestReport.tsx
 │   │   │   ├── BadTimesPanel.tsx                 # Crisis drawdowns vs a benchmark and the stock's worst falls
 │   │   │   ├── BookToggle.tsx                    # Real money / Paper switch and the paper-mode notice
 │   │   │   ├── ChatPanel.test.tsx
@@ -370,6 +380,9 @@ MoatMine/
 │   │   │   ├── SignInForm.tsx                    # Sign-in screen: email/password (create, reset) everywhere, Google in browsers…
 │   │   │   ├── StockScreener.test.tsx
 │   │   │   ├── StockScreener.tsx
+│   │   │   ├── StrategyEditor.test.tsx
+│   │   │   ├── StrategyEditor.tsx
+│   │   │   ├── StrategyStocks.tsx
 │   │   │   ├── SymbolSearch.tsx                  # Stock search with a keyboard-friendly results list
 │   │   │   ├── ThemeSwitch.tsx
 │   │   │   ├── ValuationPanel.tsx                # Fair-value models with editable assumptions
@@ -422,6 +435,8 @@ MoatMine/
 │   │   │   │   ├── riskProfile.ts
 │   │   │   │   ├── safetyCheck.test.ts
 │   │   │   │   ├── safetyCheck.ts
+│   │   │   │   ├── strategies.test.ts
+│   │   │   │   ├── strategies.ts
 │   │   │   │   ├── targets.test.ts
 │   │   │   │   ├── targets.ts
 │   │   │   │   ├── watchLists.test.ts
@@ -437,6 +452,7 @@ MoatMine/
 │   │   │   │   │   ├── risk.ts
 │   │   │   │   │   ├── shell.ts
 │   │   │   │   │   ├── stock.ts
+│   │   │   │   │   ├── strategy.ts
 │   │   │   │   │   └── workspace.ts
 │   │   │   │   ├── current.test.ts
 │   │   │   │   ├── current.ts
@@ -485,6 +501,11 @@ MoatMine/
 │   │   │   │   ├── types.ts
 │   │   │   │   ├── validate.test.ts
 │   │   │   │   └── validate.ts
+│   │   │   ├── strategy/
+│   │   │   │   ├── form.test.ts
+│   │   │   │   ├── form.ts
+│   │   │   │   ├── suggest.test.ts
+│   │   │   │   └── suggest.ts
 │   │   │   ├── sync/
 │   │   │   │   ├── drive.test.ts
 │   │   │   │   ├── drive.ts

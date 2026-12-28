@@ -80,6 +80,13 @@ export interface TargetRecord extends StoreRecord {
   readonly createdAt: string;
 }
 
+/** PAPI goals turned into buy and sell rules; `rules` is the API's `StrategyRules`. */
+export interface StrategyRecord extends StoreRecord {
+  readonly name: string;
+  readonly rules: JsonObject;
+  readonly createdAt: string;
+}
+
 export interface AlertRecord extends StoreRecord {
   readonly source: string;
   readonly refId: string;
@@ -132,6 +139,7 @@ export interface RecordMap {
   readonly watchListItems: WatchListItemRecord;
   readonly notes: NoteRecord;
   readonly targets: TargetRecord;
+  readonly strategies: StrategyRecord;
   readonly alerts: AlertRecord;
   readonly plans: PlanRecord;
   readonly riskProfile: RiskProfileRecord;
@@ -140,10 +148,10 @@ export interface RecordMap {
 
 export type CollectionName = keyof RecordMap;
 
-export const COLLECTIONS = ["accounts", "holdings", "watchlist", "watchLists", "watchListItems", "notes", "targets", "alerts", "plans", "riskProfile", "aiSettings"] as const satisfies readonly CollectionName[];
+export const COLLECTIONS = ["accounts", "holdings", "watchlist", "watchLists", "watchListItems", "notes", "targets", "strategies", "alerts", "plans", "riskProfile", "aiSettings"] as const satisfies readonly CollectionName[];
 
 /** Collections that backups made before they existed don't have; such a backup is read as having none. */
-export const ADDED_LATER: ReadonlySet<CollectionName> = new Set(["watchLists", "watchListItems"]);
+export const ADDED_LATER: ReadonlySet<CollectionName> = new Set(["watchLists", "watchListItems", "strategies"]);
 
 /** The id of the one record in a single-record collection (`riskProfile`, `aiSettings`). */
 export const SINGLETON_ID = "me";

@@ -149,6 +149,324 @@
         "title": "AlertOut",
         "type": "object"
       },
+      "BacktestIn": {
+        "properties": {
+          "above_sma200": {
+            "default": false,
+            "title": "Above Sma200",
+            "type": "boolean"
+          },
+          "fee_pct": {
+            "default": 0.1,
+            "maximum": 5.0,
+            "minimum": 0.0,
+            "title": "Fee Pct",
+            "type": "number"
+          },
+          "goal_annual_pct": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 200.0,
+            "title": "Goal Annual Pct",
+            "type": "number"
+          },
+          "max_hold_days": {
+            "anyOf": [
+              {
+                "maximum": 3650.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Hold Days"
+          },
+          "max_position_pct": {
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Max Position Pct",
+            "type": "number"
+          },
+          "max_volatility_pct": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 300.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Volatility Pct"
+          },
+          "min_momentum_pct": {
+            "anyOf": [
+              {
+                "maximum": 1000.0,
+                "minimum": -100.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Momentum Pct"
+          },
+          "rank_by": {
+            "default": "momentum",
+            "enum": [
+              "momentum",
+              "low_volatility"
+            ],
+            "title": "Rank By",
+            "type": "string"
+          },
+          "review_days": {
+            "default": 21,
+            "maximum": 252.0,
+            "minimum": 1.0,
+            "title": "Review Days",
+            "type": "integer"
+          },
+          "stop_loss_pct": {
+            "anyOf": [
+              {
+                "exclusiveMaximum": 100.0,
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stop Loss Pct"
+          },
+          "symbols": {
+            "items": {
+              "pattern": "^[A-Za-z0-9.^=:\\-]{1,16}$",
+              "type": "string"
+            },
+            "maxItems": 30,
+            "minItems": 1,
+            "title": "Symbols",
+            "type": "array"
+          },
+          "take_profit_pct": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 1000.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Take Profit Pct"
+          },
+          "years": {
+            "default": 5,
+            "maximum": 10.0,
+            "minimum": 1.0,
+            "title": "Years",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "max_position_pct",
+          "symbols",
+          "goal_annual_pct"
+        ],
+        "title": "BacktestIn",
+        "type": "object"
+      },
+      "BacktestOut": {
+        "properties": {
+          "benchmark": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PerformanceOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "benchmark_symbol": {
+            "title": "Benchmark Symbol",
+            "type": "string"
+          },
+          "curve": {
+            "items": {
+              "$ref": "#/components/schemas/BacktestPoint"
+            },
+            "title": "Curve",
+            "type": "array"
+          },
+          "data_source": {
+            "title": "Data Source",
+            "type": "string"
+          },
+          "end": {
+            "title": "End",
+            "type": "string"
+          },
+          "exits": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Exits",
+            "type": "object"
+          },
+          "goal": {
+            "$ref": "#/components/schemas/GoalOut"
+          },
+          "invested_pct": {
+            "title": "Invested Pct",
+            "type": "number"
+          },
+          "skipped": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Skipped",
+            "type": "array"
+          },
+          "start": {
+            "title": "Start",
+            "type": "string"
+          },
+          "strategy": {
+            "$ref": "#/components/schemas/PerformanceOut"
+          },
+          "trades": {
+            "items": {
+              "$ref": "#/components/schemas/BacktestTrade"
+            },
+            "title": "Trades",
+            "type": "array"
+          },
+          "trades_closed": {
+            "title": "Trades Closed",
+            "type": "integer"
+          },
+          "win_rate_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Win Rate Pct"
+          }
+        },
+        "required": [
+          "start",
+          "end",
+          "strategy",
+          "benchmark",
+          "benchmark_symbol",
+          "goal",
+          "invested_pct",
+          "trades_closed",
+          "win_rate_pct",
+          "exits",
+          "trades",
+          "curve",
+          "skipped",
+          "data_source"
+        ],
+        "title": "BacktestOut",
+        "type": "object"
+      },
+      "BacktestPoint": {
+        "description": "Value on one day of 100 put in at the start.",
+        "properties": {
+          "benchmark": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Benchmark"
+          },
+          "day": {
+            "title": "Day",
+            "type": "string"
+          },
+          "strategy": {
+            "title": "Strategy",
+            "type": "number"
+          }
+        },
+        "required": [
+          "day",
+          "strategy",
+          "benchmark"
+        ],
+        "title": "BacktestPoint",
+        "type": "object"
+      },
+      "BacktestTrade": {
+        "properties": {
+          "bought": {
+            "title": "Bought",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "take_profit",
+                  "stop_loss",
+                  "period",
+                  "rules"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "return_pct": {
+            "title": "Return Pct",
+            "type": "number"
+          },
+          "sold": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sold"
+          },
+          "symbol": {
+            "title": "Symbol",
+            "type": "string"
+          }
+        },
+        "required": [
+          "symbol",
+          "bought",
+          "sold",
+          "return_pct",
+          "reason"
+        ],
+        "title": "BacktestTrade",
+        "type": "object"
+      },
       "CandleOut": {
         "properties": {
           "c": {
@@ -549,6 +867,59 @@
         "title": "FxOut",
         "type": "object"
       },
+      "GoalOut": {
+        "description": "Twelve-month periods, one starting each month, against the yearly goal.",
+        "properties": {
+          "annual_pct": {
+            "title": "Annual Pct",
+            "type": "number"
+          },
+          "best_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Best Pct"
+          },
+          "lost": {
+            "title": "Lost",
+            "type": "integer"
+          },
+          "periods": {
+            "title": "Periods",
+            "type": "integer"
+          },
+          "reached": {
+            "title": "Reached",
+            "type": "integer"
+          },
+          "worst_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Worst Pct"
+          }
+        },
+        "required": [
+          "annual_pct",
+          "periods",
+          "reached",
+          "lost",
+          "best_pct",
+          "worst_pct"
+        ],
+        "title": "GoalOut",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -803,6 +1174,48 @@
           "created_at"
         ],
         "title": "NoteOut",
+        "type": "object"
+      },
+      "PerformanceOut": {
+        "properties": {
+          "annual_return_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Annual Return Pct"
+          },
+          "max_drawdown_pct": {
+            "title": "Max Drawdown Pct",
+            "type": "number"
+          },
+          "total_return_pct": {
+            "title": "Total Return Pct",
+            "type": "number"
+          },
+          "volatility_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Volatility Pct"
+          }
+        },
+        "required": [
+          "total_return_pct",
+          "annual_return_pct",
+          "volatility_pct",
+          "max_drawdown_pct"
+        ],
+        "title": "PerformanceOut",
         "type": "object"
       },
       "PlanIn": {
@@ -1170,6 +1583,210 @@
           "message"
         ],
         "title": "SafetyFlagOut",
+        "type": "object"
+      },
+      "StrategyIn": {
+        "properties": {
+          "name": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "rules": {
+            "$ref": "#/components/schemas/StrategyRules"
+          }
+        },
+        "required": [
+          "name",
+          "rules"
+        ],
+        "title": "StrategyIn",
+        "type": "object"
+      },
+      "StrategyOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "rules": {
+            "$ref": "#/components/schemas/StrategyRules"
+          }
+        },
+        "required": [
+          "name",
+          "rules",
+          "id"
+        ],
+        "title": "StrategyOut",
+        "type": "object"
+      },
+      "StrategyRules": {
+        "description": "The PAPI goals the user filled in, the rules made from them, and the stocks they apply to.",
+        "properties": {
+          "above_sma200": {
+            "default": false,
+            "title": "Above Sma200",
+            "type": "boolean"
+          },
+          "amount": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 1000000000.0,
+            "title": "Amount",
+            "type": "number"
+          },
+          "fee_pct": {
+            "default": 0.1,
+            "maximum": 5.0,
+            "minimum": 0.0,
+            "title": "Fee Pct",
+            "type": "number"
+          },
+          "goal_annual_pct": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 200.0,
+            "title": "Goal Annual Pct",
+            "type": "number"
+          },
+          "hold_days": {
+            "maximum": 3650.0,
+            "minimum": 1.0,
+            "title": "Hold Days",
+            "type": "integer"
+          },
+          "intent": {
+            "default": "growth",
+            "enum": [
+              "growth",
+              "income",
+              "speculation",
+              "hedge",
+              "retirement",
+              "custom"
+            ],
+            "title": "Intent",
+            "type": "string"
+          },
+          "max_hold_days": {
+            "anyOf": [
+              {
+                "maximum": 3650.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Hold Days"
+          },
+          "max_loss_pct": {
+            "exclusiveMaximum": 100.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Max Loss Pct",
+            "type": "number"
+          },
+          "max_position_pct": {
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Max Position Pct",
+            "type": "number"
+          },
+          "max_volatility_pct": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 300.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Volatility Pct"
+          },
+          "min_momentum_pct": {
+            "anyOf": [
+              {
+                "maximum": 1000.0,
+                "minimum": -100.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Momentum Pct"
+          },
+          "rank_by": {
+            "default": "momentum",
+            "enum": [
+              "momentum",
+              "low_volatility"
+            ],
+            "title": "Rank By",
+            "type": "string"
+          },
+          "review_days": {
+            "default": 21,
+            "maximum": 252.0,
+            "minimum": 1.0,
+            "title": "Review Days",
+            "type": "integer"
+          },
+          "stop_loss_pct": {
+            "anyOf": [
+              {
+                "exclusiveMaximum": 100.0,
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stop Loss Pct"
+          },
+          "symbols": {
+            "items": {
+              "pattern": "^[A-Za-z0-9.^=:\\-]{1,16}$",
+              "type": "string"
+            },
+            "maxItems": 30,
+            "minItems": 1,
+            "title": "Symbols",
+            "type": "array"
+          },
+          "take_profit_pct": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 1000.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Take Profit Pct"
+          }
+        },
+        "required": [
+          "max_position_pct",
+          "symbols",
+          "goal_annual_pct",
+          "max_loss_pct",
+          "amount",
+          "hold_days"
+        ],
+        "title": "StrategyRules",
         "type": "object"
       },
       "TargetIn": {
@@ -2520,7 +3137,7 @@
     },
     "/me/data": {
       "delete": {
-        "description": "Delete the signed-in user's portfolio data for good and return how many rows of each kind went.\n\nAccounts, positions, buy plans, watchlist and its lists, notes, targets, alerts and the risk profile. AI\nsettings and MCP tokens are kept.",
+        "description": "Delete the signed-in user's portfolio data for good and return how many rows of each kind went.\n\nAccounts, positions, buy plans, watchlist and its lists, notes, targets, strategies, alerts and the risk\nprofile. AI settings and MCP tokens are kept.",
         "operationId": "delete_data_me_data_delete",
         "responses": {
           "200": {
@@ -4320,6 +4937,222 @@
         "summary": "Stock Valuation",
         "tags": [
           "stocks"
+        ]
+      }
+    },
+    "/strategies": {
+      "get": {
+        "operationId": "list_strategies_strategies_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/StrategyOut"
+                  },
+                  "title": "Response List Strategies Strategies Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Strategies",
+        "tags": [
+          "strategies"
+        ]
+      },
+      "post": {
+        "operationId": "create_strategy_strategies_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StrategyIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StrategyOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Create Strategy",
+        "tags": [
+          "strategies"
+        ]
+      }
+    },
+    "/strategies/backtest": {
+      "post": {
+        "description": "What the rules would have done on past prices. Nothing is stored, and the user's amount isn't sent.",
+        "operationId": "test_on_the_past_strategies_backtest_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BacktestIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BacktestOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Test On The Past",
+        "tags": [
+          "strategies"
+        ]
+      }
+    },
+    "/strategies/{strategy_id}": {
+      "delete": {
+        "operationId": "delete_strategy_strategies__strategy_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "strategy_id",
+            "required": true,
+            "schema": {
+              "title": "Strategy Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Delete Strategy",
+        "tags": [
+          "strategies"
+        ]
+      },
+      "put": {
+        "operationId": "update_strategy_strategies__strategy_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "strategy_id",
+            "required": true,
+            "schema": {
+              "title": "Strategy Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StrategyIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StrategyOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Update Strategy",
+        "tags": [
+          "strategies"
         ]
       }
     },

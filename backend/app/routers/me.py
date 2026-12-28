@@ -22,6 +22,7 @@ from app.models import (
     Holding,
     RiskProfile,
     StockNote,
+    Strategy,
     Target,
     WatchItem,
     WatchList,
@@ -32,13 +33,13 @@ from app.watch_lists import symbols_by_list
 
 router = APIRouter(prefix="/me", tags=["me"])
 
-Owned = Account | Holding | WatchItem | WatchList | WatchListItem | StockNote | Target | Alert | BuyPlan | RiskProfile
+Owned = Account | Holding | WatchItem | WatchList | WatchListItem | StockNote | Target | Strategy | Alert | BuyPlan | RiskProfile
 
 # deleted children first: holdings and plans belong to accounts, list items to a list and a watched stock
-_DELETE_ORDER: tuple[type[Owned], ...] = (BuyPlan, Holding, Account, WatchListItem, WatchList, WatchItem, StockNote, Target, Alert, RiskProfile)
+_DELETE_ORDER: tuple[type[Owned], ...] = (BuyPlan, Holding, Account, WatchListItem, WatchList, WatchItem, StockNote, Target, Strategy, Alert, RiskProfile)
 
 
-def _rows[Row: (Account, Holding, WatchItem, WatchList, StockNote, Target, Alert, BuyPlan)](db: Session, model: type[Row], user: str) -> Sequence[Row]:
+def _rows[Row: (Account, Holding, WatchItem, WatchList, StockNote, Target, Strategy, Alert, BuyPlan)](db: Session, model: type[Row], user: str) -> Sequence[Row]:
     return db.scalars(select(model).where(model.user_id == user).order_by(model.id)).all()
 
 
@@ -62,6 +63,8 @@ def _export(db: Session, user: str) -> JSONDict:
                    "created_at": _iso(n.created_at)} for n in _rows(db, StockNote, user)],
         "targets": [{c.name: _iso(getattr(t, c.name)) if c.name == "created_at" else getattr(t, c.name)
                      for c in Target.__table__.columns if c.name != "user_id"} for t in _rows(db, Target, user)],
+        "strategies": [{"id": s.id, "name": s.name, "rules": json.loads(s.rules_json), "created_at": _iso(s.created_at)}
+                       for s in _rows(db, Strategy, user)],
         "alerts": [{"id": a.id, "source": a.source, "ref_id": a.ref_id, "symbol": a.symbol, "message": a.message,
                     "dedupe_key": a.dedupe_key, "read": a.read, "created_at": _iso(a.created_at)} for a in _rows(db, Alert, user)],
         "plans": [{"id": p.id, "account_id": p.account_id, "symbol": p.symbol, "quantity": p.quantity, "price": p.price,
@@ -89,8 +92,8 @@ def export_data(user: str = Depends(current_user), db: Session = Depends(get_db)
 def delete_data(user: str = Depends(current_user), db: Session = Depends(get_db)) -> dict[str, int]:
     """Delete the signed-in user's portfolio data for good and return how many rows of each kind went.
 
-    Accounts, positions, buy plans, watchlist and its lists, notes, targets, alerts and the risk profile. AI
-    settings and MCP tokens are kept.
+    Accounts, positions, buy plans, watchlist and its lists, notes, targets, strategies, alerts and the risk
+    profile. AI settings and MCP tokens are kept.
     """
     counts = {model.__tablename__: _delete_for(db, model, user) for model in _DELETE_ORDER}
     db.commit()

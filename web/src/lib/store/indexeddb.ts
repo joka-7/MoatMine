@@ -3,7 +3,7 @@ import type { RawRecord, StoreBackend, WriteBatch } from "./backend";
 import { COLLECTIONS, StoreUnavailableError, type CollectionName } from "./types";
 
 const DB_NAME = "moatmine";
-const DB_VERSION = 2; // raise it when COLLECTIONS grows: the new object stores are made on upgrade
+const DB_VERSION = 3; // raise it when COLLECTIONS grows: the new object stores are made on upgrade
 
 const settled = <T>(request: IDBRequest<T>): Promise<T> =>
   new Promise((resolve, reject) => {

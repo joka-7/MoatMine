@@ -67,13 +67,15 @@ function Stat({ label, value, kind = "" }: { label: string; value: string; kind?
  * its numbers, then narrow by value, risk, performance, momentum and distance from the yearly high
  * or low. The list searched is a curated one, not the whole market.
  */
-export default function StockScreener({ watched, lists = [], list = null, onList, onAdded }: {
+export default function StockScreener({ watched, lists = [], list = null, onList, onAdded, onUse }: {
   watched: ReadonlySet<string>;
   lists?: readonly WatchList[];
   /** The list stocks are added to; null adds them to the watchlist only. */
   list?: WatchList | null;
   onList?: (id: WatchList["id"] | null) => void;
-  onAdded: () => void;
+  onAdded?: () => void;
+  /** Hands the chosen stocks to the caller instead of adding them to the watchlist; `watched` are then the ones it has. */
+  onUse?: (symbols: string[]) => void;
 }) {
   const { t, ts } = useI18n();
   const [where, setWhere] = useState<Pick<Filters, "sectors" | "industries" | "countries">>({ sectors: [], industries: [], countries: [] });
@@ -169,6 +171,11 @@ export default function StockScreener({ watched, lists = [], list = null, onList
   };
 
   const add = async (symbols: readonly string[]) => {
+    if (onUse) {
+      onUse([...symbols]);
+      setPicked(new Set());
+      return;
+    }
     const failures: string[] = [];
     for (const symbol of symbols) {
       try {
@@ -178,7 +185,7 @@ export default function StockScreener({ watched, lists = [], list = null, onList
         failures.push(`${symbol}: ${(e as Error).message}`);
       }
     }
-    onAdded();
+    onAdded?.();
     setPicked(new Set());
     setStatus(failures.length ? t("screener.addedSome", { added: symbols.length - failures.length, failed: failures.join("; ") }) : list ? t("lists.added", { n: symbols.length, name: list.name }) : t("screener.added", { n: symbols.length }));
   };
@@ -346,7 +353,7 @@ export default function StockScreener({ watched, lists = [], list = null, onList
                     <Stat label={t("screener.col.pe")} value={r.pe == null ? "—" : r.pe.toFixed(1)} />
                   </div>
                   <footer>
-                    {on ? <span className="chip ok">{t("screener.watching")}</span> : <button className="btn sm" onClick={() => void add([r.symbol])}>{t("common.add")}</button>}
+                    {on ? <span className="chip ok">{t(onUse ? "strategy.stocks.chosen" : "screener.watching")}</span> : <button className="btn sm" onClick={() => void add([r.symbol])}>{t("common.add")}</button>}
                   </footer>
                 </li>
               );

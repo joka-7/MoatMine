@@ -23,6 +23,7 @@ const SPECS = {
     intent: "string", intentNote: "string", riskTarget: "numberOrNull", riskMin: "numberOrNull", riskMax: "numberOrNull",
     createdAt: "iso",
   },
+  strategies: { name: "string", rules: "object", createdAt: "iso" },
   alerts: { source: "string", refId: "string", symbol: "stringOrNull", message: "string", dedupeKey: "string", read: "boolean", createdAt: "iso" },
   plans: {
     accountId: "string", symbol: "string", quantity: "number", price: "number", note: "string", verdict: "string",
