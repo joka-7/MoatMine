@@ -138,4 +138,4 @@ jobs:
         with:
           python-version: "3.12"
       # fails with a diff when docs/STRUCTURE.md or the README tree no longer match the files
-      - run: python .ai/skills/repo_tree/gen_tree.py --project . --check
+      - run: python .ai/skills/repo-tree/gen_tree.py --project . --check
