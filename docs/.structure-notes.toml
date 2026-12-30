@@ -1,7 +1,8 @@
 # Notes for files that can't describe themselves (no docstring/heading). Read by
-# .ai/skills/repo_tree/gen_tree.py; these always win over derived notes.
+# .ai/skills/repo-tree/gen_tree.py; these always win over derived notes.
 
 [notes]
+".ai-sync-state.json" = "Which generated files ai-sync owns, so a re-run never overwrites a hand-edited one"
 "backend" = "FastAPI API, background worker, MCP server, safety/valuation maths, Alembic migrations"
 "desktop" = "Tauri v2 shell that loads the static-exported web UI and calls the same API"
 "docs" = "Repo map, HLD/LLD design docs and UI screenshots"
